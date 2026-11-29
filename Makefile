@@ -47,12 +47,14 @@ check: lint test build  ## Everything CI runs
 # ---- Static demo (assay.dragonhound.dev): the fixture as a data tape, served with no argus-mint.
 
 TAPE_DIR ?= web/public/data-tape
+# The demo's origin: og:image and og:url are absolute (web/src/lib/siteMetadata.ts); unset, the share card is left out.
+SITE_URL ?= https://assay.dragonhound.dev
 
 tape:  ## The data tape for the static demo, from fixture/ (refuses unlisted addresses and secrets)
 	$(NODE) scripts/make_tape.mjs --out $(TAPE_DIR)
 
 pages: tape  ## Static export of the demo to web/out/, with a hash CSP on every page and a static check
-	cd web && NEXT_PUBLIC_ASSAY_TAPE_URL=/$(patsubst web/public/%,%,$(TAPE_DIR)) $(NPM) run build:pages
+	cd web && NEXT_PUBLIC_SITE_URL=$(SITE_URL) NEXT_PUBLIC_ASSAY_TAPE_URL=/$(patsubst web/public/%,%,$(TAPE_DIR)) $(NPM) run build:pages
 
 shared-check:  ## The vendored Dragonhound shared layer is unedited and matches the published v1 manifest
 	$(NODE) web/vendor/dh/sync-shared.mjs --check . --against https://dragonhound.dev/brand/v1/manifest.json --allow-outdated

@@ -5,16 +5,12 @@ import { DemoStrip, STRIP_LABEL } from "@/components/DemoStrip";
 import { MintProvider } from "@/components/MintProvider";
 import { Shell } from "@/components/Shell";
 import { staticDemo } from "@/lib/demo";
+import { pageMetadata, siteTitle } from "@/lib/siteMetadata";
 
 import "./globals.css";
 
-const DESCRIPTION = "Review for argus-mint: card drafts, templates, frames and bios, before anything is pinned or signed.";
-const DEMO_DESCRIPTION =
-  "Argus Assay, the review UI for argus-mint's provenance cards: moderator and owner approvals, the owner's card editor and the catalogue, replayed from sample data.";
-
 export const metadata: Metadata = {
-  title: staticDemo() ? "Argus Assay demo · Dragonhound Labs" : "Argus Assay",
-  description: staticDemo() ? DEMO_DESCRIPTION : DESCRIPTION,
+  ...pageMetadata(siteTitle(), "/"),
   // Favicons: argus-cortex brand/packages/mint/favicon/, copied unchanged. favicon.ico, icon.svg and
   // apple-icon.png sit in src/app/ and Next emits their tags; icon-192/512 in public/ are for the manifest.
   manifest: "/site.webmanifest",

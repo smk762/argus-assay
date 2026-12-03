@@ -4,5 +4,47 @@
   "ruff": "0.15.16",
   "semgrep": "1.180.0"
  },
- "entries": []
+ "rules": [
+  "agpl-import",
+  "blocking-in-async",
+  "cortex-copy",
+  "handler-scans-all",
+  "handrolled-health",
+  "missing-timeout",
+  "model-call-bypass",
+  "peer-url-fallback",
+  "predictable-tmp",
+  "request-path-to-fs",
+  "request-url-outbound",
+  "service-peer-label",
+  "sibling-checkout-read",
+  "silent-except",
+  "token-compare"
+ ],
+ "entries": [
+  {
+   "rule": "model-call-bypass",
+   "path": "scripts/record_demo.py",
+   "text": "r = self.client.post(f\"{self.base_url}/api/chat\", json=body)",
+   "count": 1
+  },
+  {
+   "rule": "model-call-bypass",
+   "path": "scripts/record_demo.py",
+   "text": "self.client.post(f\"{self.base_url}/api/chat\", json={\"model\": model, \"messages\": [], \"keep_alive\": 0})",
+   "count": 1
+  },
+  {
+   "rule": "peer-url-fallback",
+   "path": "scripts/record_demo.py",
+   "text": "ap.add_argument(\"--darkroom\", default=os.environ.get(\"DARKROOM_URL\", \"\"), help=\"argus-darkroom (default $DARKROOM_URL)\")",
+   "count": 1
+  },
+  {
+   "rule": "peer-url-fallback",
+   "path": "scripts/record_demo.py",
+   "text": "ap.add_argument(\"--ollama\", default=os.environ.get(\"OLLAMA_URL\", \"\"), help=\"Ollama (default $OLLAMA_URL)\")",
+   "count": 1
+  }
+ ]
 }

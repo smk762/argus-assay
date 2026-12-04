@@ -1,5 +1,5 @@
 /**
- * Checks for CLAUDE.md's "Must never happen" table (argus-assay#40). Most read the source rather
+ * Checks for the INVARIANTS.md table (argus-assay#40). Most read the source rather
  * than a list of names, so a new writer, dialog, token use or status render is covered without
  * anyone remembering to add it here.
  */

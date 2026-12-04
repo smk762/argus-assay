@@ -2,7 +2,7 @@
  * The owner's wallet, through EIP-1193 (`window.ethereum`). The owner signs the challenge
  * argus-mint issued; argus-mint checks the signature, the message and the address.
  * The browser decides nothing here: it relays. The hosted demo never asks a wallet for anything
- * (CLAUDE.md): in the static build there is no provider, whatever the page has injected.
+ * (INVARIANTS.md): in the static build there is no provider, whatever the page has injected.
  */
 import { staticDemo } from "./demo";
 

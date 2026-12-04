@@ -9,6 +9,8 @@
 // writing anything it refuses:
 //   - any 0x address that isn't on ADDRESSES below, each with the reason it may be shown
 //   - anything that looks like a key, token, RPC URL, LAN address, internal hostname or home path
+//   - an image carrying text metadata (checkBinary: a PNG text or EXIF chunk, which a ComfyUI render fills
+//     with its prompt and workflow; a JPEG's EXIF, XMP, IPTC or comment), and the above in a font's names
 // It also refuses a bio that doesn't fill its card's bio box, or that repeats another card's
 // (checkBios; the numbers are scripts/bio_fit.json's). The fixture's provenance.json, written by
 // scripts/record_demo.py, gives the tape's kind (sample or recorded) and note; the flags override it.
@@ -59,6 +61,56 @@ export function checkPublic(text, where) {
   }
   for (const [re, what] of FORBIDDEN) if (re.test(text)) problems.push(`${where}: looks like ${what} (${text.match(re)[0]})`);
   return problems;
+}
+
+/** PNG chunks and JPEG segments that carry text: a render's prompt and workflow, EXIF, XMP, IPTC, a comment. */
+const PNG_TEXT = new Set(["tEXt", "zTXt", "iTXt", "eXIf"]);
+const JPEG_TEXT = { 0xe1: "an EXIF or XMP segment (APP1)", 0xed: "an IPTC segment (APP13)", 0xfe: "a comment (COM)" };
+
+/**
+ * The problems in an image or font the tape copies as it is. An image may carry no text metadata at all (the
+ * recorded renders carry none; stripping it would change the bytes their recorded hashes name). A font's name
+ * table is text, so it gets checkPublic.
+ */
+export function checkBinary(buf, where) {
+  const problems = [];
+  if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    for (let o = 8; o + 8 <= buf.length; o += 12 + buf.readUInt32BE(o)) {
+      const type = buf.toString("latin1", o + 4, o + 8);
+      if (PNG_TEXT.has(type)) problems.push(`${where}: carries a ${type} chunk (text metadata); strip it before recording`);
+      if (type === "IEND") break;
+    }
+  } else if (buf[0] === 0xff && buf[1] === 0xd8) {
+    for (let o = 2; o + 4 <= buf.length && buf[o] === 0xff; o += 2 + buf.readUInt16BE(o + 2)) {
+      const marker = buf[o + 1];
+      if (marker === 0xda || marker === 0xd9) break; // image data follows
+      if (marker in JPEG_TEXT) problems.push(`${where}: carries ${JPEG_TEXT[marker]} (text metadata); strip it before recording`);
+    }
+  } else if (/\.(ttf|otf)$/i.test(where)) {
+    for (const text of fontNames(buf)) problems.push(...checkPublic(text, `${where} (name table)`));
+  }
+  return problems;
+}
+
+/** The strings in an sfnt font's name table (UTF-16BE on Windows/Unicode platforms, else Latin-1). */
+function fontNames(buf) {
+  const numTables = buf.readUInt16BE(4);
+  for (let i = 0; i < numTables; i++) {
+    const rec = 12 + 16 * i;
+    if (buf.toString("latin1", rec, rec + 4) !== "name") continue;
+    const table = buf.readUInt32BE(rec + 8);
+    const count = buf.readUInt16BE(table + 2);
+    const strings = table + buf.readUInt16BE(table + 4);
+    const names = [];
+    for (let r = 0; r < count; r++) {
+      const at = table + 6 + 12 * r;
+      const platform = buf.readUInt16BE(at);
+      const raw = buf.subarray(strings + buf.readUInt16BE(at + 10), strings + buf.readUInt16BE(at + 10) + buf.readUInt16BE(at + 8));
+      names.push(platform === 0 || platform === 3 ? Buffer.from(raw).swap16().toString("utf16le") : raw.toString("latin1"));
+    }
+    return names;
+  }
+  return [];
 }
 
 /**
@@ -221,6 +273,9 @@ export function projectsOf(fixtureDir) {
  */
 export const frameDir = (id, version) => `frames/${id}/${version}`;
 
+/** The images and fonts the tape copies beside tape.json. */
+const COPIED = /\.(png|jpe?g|ttf|otf|woff2?)$/i;
+
 /** The tape for `fixtureDir`, and the image and font paths to copy beside it. Throws on anything not public. */
 export function buildTape(fixtureDir, { kind, note } = {}) {
   if (!existsSync(join(fixtureDir, "health.json"))) throw new Error(`no fixture at ${fixtureDir}`);
@@ -235,6 +290,7 @@ export function buildTape(fixtureDir, { kind, note } = {}) {
     problems.push(...checkPublic(text, relative(fixtureDir, file)));
     if (file.endsWith(".json")) problems.push(...checkSpoilers(JSON.parse(text), relative(fixtureDir, file)));
   }
+  for (const file of walk(fixtureDir).filter((f) => COPIED.test(f))) problems.push(...checkBinary(readFileSync(file), relative(fixtureDir, file)));
   if (problems.length) throw new Error(`refusing to make a public tape, ${problems.length} problem(s)\n  ${problems.join("\n  ")}`);
 
   const health = read("health.json");
@@ -257,10 +313,10 @@ export function buildTape(fixtureDir, { kind, note } = {}) {
   const bioProblems = checkBios(bios);
   if (bioProblems.length) throw new Error(`refusing to make the tape, ${bioProblems.length} bio problem(s) (scripts/bio_fit.json)\n  ${bioProblems.join("\n  ")}`);
   const files = walk(fixtureDir)
-    .filter((f) => /\.(png|jpe?g|ttf|otf|woff2?)$/i.test(f))
+    .filter((f) => COPIED.test(f))
     .map((f) => relative(fixtureDir, f).split("\\").join("/"))
     .sort();
-  return {
+  const tape = {
     format: "argus-assay-tape",
     version: 1,
     recorded_at: drafts.map((d) => d.draft.created_at).sort().at(-1),
@@ -276,6 +332,10 @@ export function buildTape(fixtureDir, { kind, note } = {}) {
     ...projectsOf(fixtureDir),
     files,
   };
+  // The last gate: the tape as written, which also holds what came from no fixture file (a --note flag).
+  const last = [...checkPublic(JSON.stringify(tape), "tape"), ...checkSpoilers(tape, "tape")];
+  if (last.length) throw new Error(`refusing to make a public tape, ${last.length} problem(s)\n  ${last.join("\n  ")}`);
+  return tape;
 }
 
 function main() {

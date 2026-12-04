@@ -20,8 +20,9 @@
 //
 //   node scripts/csp.mjs [outDir]   (run by `npm run build:pages`)
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const INLINE_SCRIPT = /<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
 
@@ -118,7 +119,17 @@ function htmlFiles(dir) {
     .map((e) => join(e.parentPath, e.name));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run as a script, however it was named: a relative path, a symlink, or a path a file URL escapes (a space, `#`, `%`)
+// all still run it. A check that missed them would exit 0 and ship the pages with no CSP at all.
+const isMain = () => {
+  try {
+    return !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+};
+
+if (isMain()) {
   const out = process.argv[2] ?? "out";
   if (process.env.NEXT_PUBLIC_ASSAY_STATIC !== "1" && process.env.ASSAY_STATIC !== "1") {
     console.log("csp: skipped (not the static demo build)");

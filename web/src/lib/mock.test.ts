@@ -1,0 +1,119 @@
+/**
+ * The mock argus-mint (scripts/mock_mint.mjs and its mock_projects.mjs and mock_teasers.mjs) on its own: what it
+ * answers that the hosted demo never sees (new drafts, sample runs, project saves, paths it must refuse).
+ */
+import { type ChildProcess, spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { MockProjects } from "../../../scripts/mock_projects.mjs";
+import type { DraftDetail, DraftList } from "./types";
+
+const FIXTURE = fileURLToPath(new URL("../../../fixture", import.meta.url));
+const MOCK = fileURLToPath(new URL("../../../scripts/mock_mint.mjs", import.meta.url));
+
+let mock: ChildProcess;
+let base = "";
+
+beforeAll(async () => {
+  const port = 20000 + Math.floor(Math.random() * 20000);
+  mock = spawn(process.execPath, [MOCK], {
+    env: { ...process.env, MOCK_PORT: String(port), MOCK_STEP_MS: "0", MOCK_FIXTURE: FIXTURE },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  await new Promise<void>((resolve, reject) => {
+    mock.stdout!.on("data", (b: Buffer) => b.toString().includes("mock argus-mint on") && resolve());
+    mock.on("exit", (code) => reject(new Error(`the mock exited (${code})`)));
+  });
+  base = `http://127.0.0.1:${port}`;
+}, 20_000);
+
+afterAll(() => {
+  mock?.kill();
+});
+
+async function ask(method: "GET" | "POST", path: string, body?: unknown) {
+  const r = await fetch(`${base}${path}`, {
+    method,
+    headers: { "Content-Type": "application/json", Authorization: "Bearer test" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: r.status, body: r.headers.get("content-type")?.includes("json") ? await r.json() : null };
+}
+
+describe("the mock argus-mint", () => {
+  it("makes a new draft from the pending draft as recorded, not as since edited", async () => {
+    const pending = ((await ask("GET", "/drafts?status=pending&limit=100")).body as DraftList).items;
+    for (const d of pending) await ask("POST", `/drafts/${d.id}/edit`, { bio: "An edited bio.", style: { tint: "#ff0000" } });
+    const made = await ask("POST", "/drafts", { name: "Fresh", to: "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC" });
+    expect(made.status).toBe(201);
+    const d = made.body as DraftDetail;
+    expect(d.draft.edits ?? []).toEqual([]);
+    expect(d.draft.bio?.text).not.toBe("An edited bio.");
+    expect(d.draft.style ?? null).toBeNull();
+  });
+
+  it("refuses a sample count argus-mint would, rather than run a job that never finishes", async () => {
+    for (const count of [0, -1, 13, 2.5, "4"]) expect((await ask("POST", "/samples", { count })).status, String(count)).toBe(422);
+    const job = await ask("POST", "/samples", { count: 1 });
+    expect(job.status).toBe(202);
+  });
+
+  it("reads a background only from a known project, never from a path the id climbs to", async () => {
+    // A PNG outside the fixture, where a project id of `../../..` would put a background.
+    const outside = mkdtempSync(join(tmpdir(), "assay-mock-"));
+    try {
+      mkdirSync(join(outside, "backgrounds"));
+      writeFileSync(join(outside, "backgrounds", "leak.png"), "not for the mock to serve");
+      const pid = encodeURIComponent(relative(join(FIXTURE, "projects"), outside));
+      expect((await ask("GET", `/projects/${pid}/backgrounds/leak/image`)).status).toBe(404);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it("answers a POST with a malformed escape as not found", async () => {
+    for (const path of ["/drafts/%E0/posted", "/projects/%E0/backgrounds/x/review", "/projects/example-teasers/files/scene/%E0/1"])
+      expect((await ask("POST", path, {})).status, path).toBe(404);
+  });
+});
+
+type SceneDoc = { id: string; sampling: { steps: number } } & Record<string, unknown>;
+
+describe("the mock's project files", () => {
+  const frames = JSON.parse(readFileSync(join(FIXTURE, "frames.json"), "utf8"));
+  const scene = () => {
+    const detail = JSON.parse(readFileSync(join(FIXTURE, "projects", "example-teasers.json"), "utf8"));
+    const recorded = detail.files.find((f: { kind: string }) => f.kind === "scene").doc;
+    // A saved file is a draft: the review fields are argus-mint's to set.
+    return Object.fromEntries(Object.entries(recorded).filter(([k]) => !["status", "approved_by", "approved_at", "guard"].includes(k))) as SceneDoc;
+  };
+  const save = (m: MockProjects, doc: Record<string, unknown>) =>
+    m.post(`/projects/example-teasers/files/scene/${doc.id}/99`, { doc: { ...doc, version: 99 } });
+
+  it("hashes a file's nested fields too", () => {
+    const m = new MockProjects(FIXTURE, frames);
+    const doc = scene();
+    const a = save(m, doc);
+    expect(a?.status).toBe(200);
+    const b = save(m, { ...doc, sampling: { ...doc.sampling, steps: doc.sampling.steps + 1 } });
+    expect(b?.status).toBe(200);
+    expect(b?.body.file.hash).not.toBe(a?.body.file.hash);
+    // Key order alone isn't a change.
+    const c = save(m, Object.fromEntries(Object.entries(doc).reverse()));
+    expect(c?.body.file.hash).toBe(a?.body.file.hash);
+  });
+
+  it("knows only its own kinds, not an object's inherited names", () => {
+    const m = new MockProjects(FIXTURE, frames);
+    const before = JSON.stringify(m.get("/projects/example-teasers"));
+    for (const kind of ["toString", "constructor", "__proto__", "hasOwnProperty"]) {
+      expect(m.post(`/projects/example-teasers/files/${kind}/example-teasers/1`, { doc: {} })?.status, kind).toBe(404);
+    }
+    expect(JSON.stringify(m.get("/projects/example-teasers"))).toBe(before);
+  });
+});

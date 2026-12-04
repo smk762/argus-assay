@@ -35,7 +35,7 @@ export function TeaserMade({ d }: { d: DraftDetail }) {
   const t = draft.teaser!;
   const req = draft.request;
   const inpaint = req.init_image ?? null;
-  const project = encodeURIComponent(t.project.id);
+  const project = t.project.id;
   return (
     <Card>
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">

@@ -18,4 +18,13 @@ describe("links into a project", () => {
       expect(raw, file).toEqual([]);
     }
   });
+
+  it("encode it once: never a value that is already encoded (pack-argus-assay-a0b248223f)", () => {
+    for (const file of pages) {
+      const text = readFileSync(join(src, file), "utf8");
+      const encoded = [...text.matchAll(/\bconst (\w+) = encodeURIComponent\(/g)].map((m) => m[1]);
+      const twice = encoded.filter((name) => new RegExp(`encodeURIComponent\\(${name}\\)`).test(text));
+      expect(twice, file).toEqual([]);
+    }
+  });
 });

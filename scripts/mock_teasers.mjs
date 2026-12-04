@@ -195,8 +195,10 @@ export class MockTeasers {
     const at = layerPath(url.pathname);
     if (!at) return null;
     if (at.what === "image") {
-      const file = join(this.root, "projects", at.pid, "backgrounds", `${at.bg}.png`);
-      return /^[a-z0-9-]+$/.test(at.bg) && existsSync(file)
+      // Both names are checked before either reaches the path, so neither can step out of the fixture.
+      const known = ID.test(at.pid) && this.details.some((d) => d.id === at.pid) && /^[a-z0-9-]+$/.test(at.bg);
+      const file = known && join(this.root, "projects", at.pid, "backgrounds", `${at.bg}.png`);
+      return known && existsSync(file)
         ? { status: 200, body: readFileSync(file), type: "image/png" }
         : { status: 404, body: { detail: `no background ${at.bg}` } };
     }
@@ -205,7 +207,12 @@ export class MockTeasers {
 
   /** `{status, body}` for a POST, or null. */
   post(pathname, b) {
-    const p = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    let p;
+    try {
+      p = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    } catch {
+      return null; // a malformed escape names no layer: not found, as layerPath answers a GET
+    }
     const fail = (status, detail) => ({ status, body: { detail } });
     if (p[0] === "drafts" && p.length === 3 && p[2] === "posted") return this.posted(p[1], b, fail);
     if (p[0] === "drafts" && p.length === 3 && p[2] === "identity-check") {

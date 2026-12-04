@@ -1,10 +1,13 @@
 // The static demo: the tape made from fixture/, the in-browser argus-mint over it, and the client's
 // static branch, which must read only the tape (never argus-mint's URL).
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { BIO_FIT, buildTape, checkBios, checkPublic, checkSpoilers } from "../../../scripts/make_tape.mjs";
+import { BIO_FIT, buildTape, checkBinary, checkBios, checkPublic, checkSpoilers } from "../../../scripts/make_tape.mjs";
 import { DemoMint } from "./demoMint";
 import { parseTape, type Tape } from "./tape";
 import type { DraftDetail, DraftList } from "./types";
@@ -55,6 +58,54 @@ describe("the tape", () => {
     expect(checkPublic('"url": "http://192.168.200.20:8108"', "x")[0]).toMatch(/LAN address/);
     // A 32-byte hash is not an address.
     expect(checkPublic(`"hash": "0x${"ab".repeat(32)}"`, "x")).toEqual([]);
+  });
+
+  it("refuses an image that carries text metadata, and a font name that isn't public", () => {
+    const png = readFileSync(join(FIXTURE, "drafts", tape().drafts[0].id, "image.png"));
+    expect(checkBinary(png, "x.png")).toEqual([]);
+    // A tEXt chunk, as a ComfyUI render carries its prompt and workflow, just after IHDR.
+    const text = Buffer.from("prompt\0a lighthouse at dusk", "latin1");
+    const chunk = Buffer.concat([Buffer.alloc(4), Buffer.from("tEXt"), text, Buffer.alloc(4)]);
+    chunk.writeUInt32BE(text.length, 0);
+    expect(checkBinary(Buffer.concat([png.subarray(0, 33), chunk, png.subarray(33)]), "x.png")[0]).toMatch(/tEXt chunk/);
+
+    const jpg = readFileSync(join(FIXTURE, tape().files.find((f) => f.endsWith(".jpg"))!));
+    expect(checkBinary(jpg, "x.jpg")).toEqual([]);
+    const exif = Buffer.from([0xff, 0xe1, 0x00, 0x08, ...Buffer.from("Exif\0\0")]);
+    expect(checkBinary(Buffer.concat([jpg.subarray(0, 2), exif, jpg.subarray(2)]), "x.jpg")[0]).toMatch(/EXIF or XMP/);
+
+    // A one-table sfnt whose only name (UTF-16BE) is a home path.
+    const name = Buffer.from("/home/someone/fonts", "utf16le").swap16();
+    const font = Buffer.alloc(12 + 16 + 18 + name.length);
+    font.writeUInt16BE(1, 4);
+    font.write("name", 12, "latin1");
+    font.writeUInt32BE(28, 20);
+    font.writeUInt16BE(1, 30); // count
+    font.writeUInt16BE(18, 32); // strings start
+    font.writeUInt16BE(3, 34); // platform: Windows
+    font.writeUInt16BE(name.length, 42);
+    name.copy(font, 46);
+    expect(checkBinary(font, "x.ttf")[0]).toMatch(/home path/);
+    for (const f of tape().files.filter((f) => f.endsWith(".ttf"))) expect(checkBinary(readFileSync(join(FIXTURE, f)), f)).toEqual([]);
+  });
+
+  it("refuses a provenance note that isn't public (it comes from no fixture file)", () => {
+    expect(() => buildTape(FIXTURE, { note: "recorded from /home/someone/argus" })).toThrow(/tape: looks like a home path/);
+    expect(() => buildTape(FIXTURE, { note: "recorded on 192.168.1.20" })).toThrow(/tape: looks like a LAN address/);
+  });
+
+  it("refuses a fixture image with text metadata", () => {
+    const copy = mkdtempSync(join(tmpdir(), "assay-tape-"));
+    try {
+      cpSync(FIXTURE, copy, { recursive: true });
+      const at = join(copy, "drafts", tape().drafts[0].id, "image.png");
+      const png = readFileSync(at);
+      const chunk = Buffer.from("\0\0\0\x08tEXtworkflow\0\0\0\0", "latin1");
+      writeFileSync(at, Buffer.concat([png.subarray(0, 33), chunk, png.subarray(33)]));
+      expect(() => buildTape(copy)).toThrow(/image\.png: carries a tEXt chunk/);
+    } finally {
+      rmSync(copy, { recursive: true, force: true });
+    }
   });
 
   it("has a distinct bio on every card, filling its box", () => {

@@ -176,9 +176,12 @@ const docOrder = (kind, d) => {
   for (const k of Object.keys(FIELDS[kind])) out[k] = d[k];
   return out;
 };
+/** `v` with every object's keys sorted, at every depth (a replacer array would also drop nested keys). */
+const canonical = (v) =>
+  Array.isArray(v) ? v.map(canonical) : isObj(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonical(v[k])])) : v;
 const hashOf = (d) => {
   const { status: _s, guard: _g, ...rest } = d;
-  return `0x${sha256(JSON.stringify(rest, Object.keys(rest).sort()))}`;
+  return `0x${sha256(JSON.stringify(canonical(rest)))}`;
 };
 
 export class MockProjects {
@@ -291,12 +294,17 @@ export class MockProjects {
 
   /** `{status, body}` for a POST under /projects, or null when the path isn't one. */
   post(pathname, b) {
-    const p = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    let p;
+    try {
+      p = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    } catch {
+      return null; // a malformed escape names no project file: not found
+    }
     if (p[0] !== "projects" || p[2] !== "files" || p.length < 6) return null;
     const [pid, , kind, id, v, review] = p.slice(1);
     const version = Number(v);
     const fail = (status, detail) => ({ status, body: { detail } });
-    if (!(kind in KINDS)) return fail(404, `no project file kind '${kind}'`);
+    if (!Object.hasOwn(KINDS, kind)) return fail(404, `no project file kind '${kind}'`);
     if (!ID.test(pid)) return fail(404, `no project '${pid}'`);
     if (review === "review" && p.length === 7) return this.review(pid, kind, id, version, b, fail);
     if (p.length !== 6) return null;

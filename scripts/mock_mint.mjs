@@ -103,6 +103,8 @@ const teasers = new MockTeasers(root, drafts, images);
 const template = [...samples.values()][0];
 const published = [...drafts.values()].find((d) => d.published)?.published;
 const pendingId = [...drafts.values()].find((d) => d.status === "pending")?.id;
+// A new draft starts from the pending draft as recorded, not as the session has since edited it.
+const pendingAsRecorded = pendingId && structuredClone(drafts.get(pendingId));
 const id16 = () => randomBytes(8).toString("hex");
 const now = () => new Date().toISOString();
 
@@ -224,7 +226,7 @@ createServer(async (req, res) => {
       if (b.library != null && !library) return fail(res, 503, "no pre-rendered library is served here (ARGUS_MINT_LIBRARY_DIR)");
       if (b.library != null && !entry) return fail(res, 404, `no library entry ${b.library}`);
       if (entry && b.model != null && b.model !== entry.model) return fail(res, 422, `library entry ${entry.id} was rendered with ${entry.model}`);
-      const base = structuredClone(drafts.get(pendingId));
+      const base = structuredClone(pendingAsRecorded);
       const id = id16();
       Object.assign(base.draft, { name: b.name, to: b.to, texts: b.texts ?? {}, created_at: now(), reviews: [], library: entry?.id ?? null });
       if (entry) Object.assign(base.draft.request, { model: entry.model, variables: entry.variables, seed: entry.seed });
@@ -321,6 +323,8 @@ createServer(async (req, res) => {
       return send(res, 200, { kind, id: obj.id, version: obj.version, status: obj.status, hash: entry.hash, file: entry.file });
     }
     if (url.pathname === "/samples") {
+      // argus-mint's SampleRequest: 1 to 12 renders (a count of 0 would leave the job running for good).
+      if (b.count !== undefined && !(Number.isInteger(b.count) && b.count >= 1 && b.count <= 12)) return fail(res, 422, "count must be a whole number from 1 to 12");
       const id = id16();
       const job = { id, status: "running", created_at: now(), finished_at: null, error: null, request: { count: 4, variables: {}, seed: 0, name: "Sample", texts: {}, ...b }, items: [] };
       samples.set(id, job);

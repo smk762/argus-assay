@@ -36,7 +36,7 @@ Not checked out? Read https://github.com/smk762/argus-cortex/blob/main/SUITE.md
 ## Conventions
 
 - **Same stack as safelight:** Next 16, React 19, Tailwind 4, vitest. Tokens and `ui.tsx` primitives are copied from safelight so the suite looks alike.
-- **Tests cover `src/lib`** (node environment), including the source checks in `rules.test.ts`. `web/vendor/dh/` is vendored unedited: re-sync it, never edit it.
+- **Tests cover `src/lib`** (node environment), including the source checks in `rules.test.ts`. `web/vendor/dh/` is vendored unedited: re-sync it, never edit it (Enforced by: CI `dh-shared` (`sync-shared.mjs --check`)).
 - **Wire bumps:**
   1. Change the pin in `web/schema/pins.json`, then run `npm run wire:pull` and fix what typecheck reports.
   2. Run `make docs-pull` (argus-mint's docs at that commit into `web/docs/mint/`, with a sha256 each) and set `mint.version` to the package version at that commit.

@@ -43,10 +43,15 @@ export const ADDRESSES = {
   "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc": "the fixture's owner: Anvil's public default account #2 (scripts/record_demo.py)",
 };
 
-/** Things a public tape must never carry. Hashes (0x + 64 hex) are everywhere, so keys are caught by name. */
+/**
+ * Things a public tape must never carry. Keys are caught by field name; a 32-byte value (0x + 64 hex, the shape of
+ * a private key) is also refused unless its field names a hash (HASH_FIELD), wherever it sits.
+ */
 const FORBIDDEN = [
-  // By field name, so a bio that says "a secret shared" isn't taken for one.
-  [/"[^"]*(?:private[_-]?key|mnemonic|seed[_-]?phrase|secret|api[_-]?key|bearer|authorization|pinata|jwt)[^"]*"\s*:/i, "a key or token field"],
+  // By field name, so a bio that says "a secret shared" isn't taken for one. A name ending in key (signer_key,
+  // signingKey), or pk, keystore or wallet, is a key's too (pack-argus-assay-1076f1e1f3).
+  [/"[^"]*(?:private[_-]?key|mnemonic|seed[_-]?phrase|secret|api[_-]?key|bearer|authorization|pinata|jwt|keystore|wallet)[^"]*"\s*:/i, "a key or token field"],
+  [/"(?:[^"]*[_-])?(?:pk|[a-z]*key|[a-z]*Key)"\s*:/, "a key field"],
   [/\bBearer\s+[A-Za-z0-9._~+/-]{8,}/, "a bearer token"],
   [/https?:\/\/[^"\s]*(alchemy|infura|quicknode|ankr|drpc|llamarpc)[^"\s]*/i, "an RPC URL"],
   [/\b(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/, "a LAN address"],
@@ -54,8 +59,16 @@ const FORBIDDEN = [
   [/\/(?:home|Users)\/[^"\s/]+/, "a home path"],
 ];
 
+/** The fields whose 0x + 64-hex value is a hash or an id derived from one, as argus-mint's wire and the voucher name them. */
+const HASH_FIELD = /hash|^asset_?id$/i;
+
 export function checkPublic(text, where) {
   const problems = [];
+  // pack-argus-assay-1076f1e1f3: a private key is 0x + 64 hex, as a hash is, so only a hash's field may hold one.
+  for (const m of text.matchAll(/0x[0-9a-fA-F]{64}(?![0-9a-fA-F])/g)) {
+    const field = /"([^"]+)"\s*:\s*"$/.exec(text.slice(Math.max(0, m.index - 80), m.index))?.[1];
+    if (!field || !HASH_FIELD.test(field)) problems.push(`${where}: a 32-byte value (${m[0].slice(0, 10)}…) under ${field ? `"${field}"` : "no field"}, which isn't a hash's: it may be a key`);
+  }
   for (const m of text.matchAll(/0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/g)) {
     if (!ADDRESSES[m[0].toLowerCase()]) problems.push(`${where}: address ${m[0]} is not on the allowlist (scripts/make_tape.mjs ADDRESSES)`);
   }
@@ -88,6 +101,10 @@ export function checkBinary(buf, where) {
     }
   } else if (/\.(ttf|otf)$/i.test(where)) {
     for (const text of fontNames(buf)) problems.push(...checkPublic(text, `${where} (name table)`));
+  } else {
+    // pack-argus-assay-46b7bb51b1: a WOFF/WOFF2 font (compressed tables, a metadata block) or anything else this
+    // can't read would be published unchecked, so it isn't published.
+    problems.push(`${where}: the tape can't check this file for metadata; record it as PNG, JPEG, TTF or OTF`);
   }
   return problems;
 }

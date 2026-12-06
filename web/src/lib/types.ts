@@ -61,10 +61,12 @@ export type {
   TeaserStages,
   TrainingRecord,
 } from "./generated/mint";
+import type { CatalogueEntry, DraftSummary } from "./generated/mint";
 
-export type DraftStatus = "pending" | "approved" | "rejected" | "published";
-export type CatalogueKind = "template" | "frame" | "bio";
-export type CatalogueStatus = "draft" | "approved" | "retired";
+// Taken from the wire, not written out here, so a status argus-mint adds or drops reaches the app with the pin.
+export type DraftStatus = DraftSummary["status"];
+export type CatalogueKind = CatalogueEntry["kind"];
+export type CatalogueStatus = CatalogueEntry["status"];
 
 /** The wire major this build understands. argus-mint reports its own in `/health.wire_version`. */
 export const WIRE_MAJOR = "1";

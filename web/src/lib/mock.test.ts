@@ -108,6 +108,28 @@ describe("the mock's project files", () => {
     expect(c?.body.file.hash).toBe(a?.body.file.hash);
   });
 
+  // pack-argus-assay-796177235b: as argus-mint's problems() and teaser_problems(), a project's identity and teaser
+  // frames are global or its own, never another project's.
+  it("refuses another project's frame on an identity or a teaser", () => {
+    const m = new MockProjects(FIXTURE, frames);
+    const detail = JSON.parse(readFileSync(join(FIXTURE, "projects", "example-teasers.json"), "utf8"));
+    const draft = (kind: string, id: string) => {
+      const doc = detail.files.find((f: { kind: string; id: string }) => f.kind === kind && f.id === id).doc;
+      return Object.fromEntries(Object.entries(doc).filter(([k]) => !["status", "approved_by", "approved_at", "guard", "version"].includes(k)));
+    };
+    const elsewhere = { id: "other-project/feed", version: 1 };
+    const ident = m.post("/projects/example-teasers/files/identity/lamp/99", { doc: { ...draft("identity", "lamp"), frame: elsewhere } });
+    expect(ident?.status).toBe(200);
+    expect(ident?.body.checks.problems).toContain("lamp-v99.yaml: frame other-project/feed is project other-project's");
+    const links = draft("teasers", "example-teasers") as { teasers: Record<string, { frame: unknown }> };
+    const [n] = Object.keys(links.teasers);
+    const teasers = m.post("/projects/example-teasers/files/teasers/example-teasers/99", {
+      doc: { ...links, teasers: { ...links.teasers, [n]: { ...links.teasers[n], frame: elsewhere } } },
+    });
+    expect(teasers?.status).toBe(200);
+    expect(teasers?.body.checks.problems.some((p: string) => p.endsWith(`${n}: frame other-project/feed is project other-project's`))).toBe(true);
+  });
+
   it("knows only its own kinds, not an object's inherited names", () => {
     const m = new MockProjects(FIXTURE, frames);
     const before = JSON.stringify(m.get("/projects/example-teasers"));

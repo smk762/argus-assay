@@ -32,3 +32,4 @@ lists the rules with no check here yet. A new rule goes in as a check plus a row
 | An imported doc carrying a private IP, a home path or an email | `docs-pull.mjs`'s opsec gate (at import; the hashes in `sync.test.ts` then hold the files) |
 | An imported doc running markup or loading anything from elsewhere | `mintDocs.test.ts` "drops raw HTML and unsafe links…", "loads no image" |
 | Work pushed to `main`, or `main` ahead of `dev` (Branches) | GitHub ruleset "main: releases from dev only" (a PR is required and must pass `main-follows-dev`; no force push or deletion; no bypass); CI `branch-rule.yml` (a PR into `main` only from `dev`; `main` moves only to a `dev` commit or a release merge with its tree) |
+| The image fails to build, runs as root, or doesn't serve `/` (its build stage copies `web/` alone; `next build` type-checks via `web/tsconfig.build.json`, without the tests) | CI `docker` (builds the Dockerfile, checks `id -u` is 1000 and `GET /` is 200) |

@@ -50,6 +50,9 @@ const live: NextConfig = {
 
 const nextConfig: NextConfig = {
   images: { unoptimized: true },
+  // `next build` type-checks the app only. Tests import ../../../scripts/*.mjs, which the image's build
+  // stage doesn't copy; `npm run typecheck` (tsconfig.json, CI and `make lint`) still checks them.
+  typescript: { tsconfigPath: "tsconfig.build.json" },
   // page.static.tsx / page.live.tsx: the dynamic routes differ (one exports a page per tape id, one
   // renders on demand), and proxy.live.ts is the live build's alone.
   pageExtensions: staticDemo ? ["tsx", "ts", "static.tsx"] : ["tsx", "ts", "live.ts", "live.tsx"],

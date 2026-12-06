@@ -1,3 +1,4 @@
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import type { NextConfig } from "next";
 
 // Two builds from one tree:
@@ -61,4 +62,16 @@ const nextConfig: NextConfig = {
   ...(staticDemo ? { output: "export" as const, trailingSlash: true } : live),
 };
 
-export default nextConfig;
+/**
+ * The proxy is only reached when the browser calls /mint. With any other NEXT_PUBLIC_MINT_URL (its default is
+ * localhost:8108, the user's own machine) the bundle would bypass it, so a build with the proxy stops instead.
+ * Only `next build` is checked: the URL is baked in by then, and `next start` needn't repeat it.
+ */
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_PRODUCTION_BUILD && proxy && !staticDemo && process.env.NEXT_PUBLIC_MINT_URL !== "/mint") {
+    throw new Error(
+      `ASSAY_MINT_PROXY is set, so build with NEXT_PUBLIC_MINT_URL=/mint (it is ${JSON.stringify(process.env.NEXT_PUBLIC_MINT_URL ?? null)}): the browser would bypass the proxy.`,
+    );
+  }
+  return nextConfig;
+}

@@ -54,3 +54,20 @@ describe("a wallet that refuses a sign-in for another host", () => {
     await expect(signMessage(siwe("192.168.1.39:3443"), "0xabc")).rejects.toThrow(/^User rejected the request\.$/);
   });
 });
+
+// pack-argus-assay-95d39c1336: EIP-1193 wallets reject with a plain { code, message } object, not an Error.
+describe("a wallet that rejects with a plain object", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const refusal = { code: 4001, message: "User rejected the request." };
+
+  it("shows the wallet's message when signing, not [object Object]", async () => {
+    vi.stubGlobal("ethereum", { request: vi.fn().mockRejectedValue(refusal) });
+    vi.stubGlobal("location", { host: "x:1" });
+    await expect(signMessage("not a sign-in", "0xabc")).rejects.toThrow(/^User rejected the request\.$/);
+  });
+
+  it("shows the wallet's message when connecting", async () => {
+    vi.stubGlobal("ethereum", { request: vi.fn().mockRejectedValue(refusal) });
+    await expect(connectWallet()).rejects.toThrow(/^User rejected the request\.$/);
+  });
+});

@@ -18,10 +18,29 @@ function provider(): Eip1193 | null {
 
 export const hasWallet = (): boolean => provider() !== null;
 
+/**
+ * A wallet's refusal in its own words. EIP-1193 providers reject with a plain `{ code, message }` object, not an
+ * Error, so `String(err)` would show "[object Object]" (pack-argus-assay-95d39c1336).
+ */
+function walletWords(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  const message = (err as { message?: unknown } | null)?.message;
+  return typeof message === "string" && message ? message : String(err);
+}
+
+/** Await a wallet request, rethrowing its refusal as an Error that carries the wallet's words. */
+async function ask<T>(request: Promise<unknown>): Promise<T> {
+  try {
+    return (await request) as T;
+  } catch (err) {
+    throw new Error(walletWords(err));
+  }
+}
+
 export async function connectWallet(): Promise<string> {
   const eth = provider();
   if (!eth) throw new Error("No browser wallet found. Install one (e.g. Rabby or MetaMask) to review as the owner.");
-  const accounts = (await eth.request({ method: "eth_requestAccounts" })) as string[];
+  const accounts = await ask<string[]>(eth.request({ method: "eth_requestAccounts" }));
   if (!accounts?.length) throw new Error("The wallet shared no account.");
   return accounts[0];
 }
@@ -36,7 +55,7 @@ export async function signMessage(message: string, address: string): Promise<str
   try {
     return (await eth.request({ method: "personal_sign", params: [toHex(message), address] })) as string;
   } catch (err) {
-    const words = err instanceof Error ? err.message : String(err);
+    const words = walletWords(err);
     const hint = domainHint(message, globalThis.location?.host ?? "");
     throw new Error(hint ? `${words} ${hint}` : words);
   }

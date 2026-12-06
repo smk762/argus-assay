@@ -221,7 +221,10 @@ export class MockProjects {
       if (!line) out.push(`${n}: no line ${t.line.id} v${t.line.version}`);
       if (!ident) out.push(`${n}: no identity ${t.identity.id} v${t.identity.version}`);
       if (!scene) out.push(`${n}: no scene ${t.scene.id} v${t.scene.version}`);
-      if (allowed.size && !allowed.has(refKey(t.frame))) out.push(`${n}: frame ${t.frame.id} v${t.frame.version} isn't one of the project's frames`);
+      // A teaser's frame, like project.yaml's and an identity's, is global or this project's own (argus-mint's teaser_problems).
+      const owner = frameProject(t.frame);
+      if (owner !== null && owner !== pid) out.push(`${n}: frame ${t.frame.id} is project ${owner}'s`);
+      else if (allowed.size && !allowed.has(refKey(t.frame))) out.push(`${n}: frame ${t.frame.id} v${t.frame.version} isn't one of the project's frames`);
       if (line && ident && line.voice !== ident.voice) out.push(`${n}: the line is in the ${repr(line.voice)} voice but the identity speaks as ${repr(ident.voice)}`);
       if (ident && scene) {
         if (ident.presence === "embodied" && scene.character_area == null)
@@ -247,7 +250,10 @@ export class MockProjects {
     }
     for (const f of this.table(pid, "identity")) {
       const fr = f.doc.frame;
-      if (fr && !this.frames.has(refKey(fr))) out.push(`${fileName(f)}: frame ${fr.id} v${fr.version} doesn't exist`);
+      const owner = fr ? frameProject(fr) : null;
+      // pack-argus-assay-796177235b: an identity's frame is global or this project's own, as argus-mint's problems() checks.
+      if (owner !== null && owner !== pid) out.push(`${fileName(f)}: frame ${fr.id} is project ${owner}'s`);
+      else if (fr && !this.frames.has(refKey(fr))) out.push(`${fileName(f)}: frame ${fr.id} v${fr.version} doesn't exist`);
     }
     for (const f of this.table(pid, "scene")) {
       if (family(f.doc.model) !== project.family) out.push(`${fileName(f)}: checkpoint ${f.doc.model} isn't in the project's family ${repr(project.family)}`);

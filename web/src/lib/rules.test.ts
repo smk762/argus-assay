@@ -197,6 +197,24 @@ describe("no free-text prompts outside catalogue authoring (rule 3)", () => {
     expect([draftHasNone, sampleHasNone, oneFieldTripsIt]).toEqual([true, true, false]);
   });
 
+  // pack-ASSAY-INV-004: the wire's shapes are argus-mint's, generated from its pinned schema (npm run wire:types).
+  // types.ts only re-exports and names them; a union or interface written out there would drift from the pin.
+  it("declares no wire shape of its own in types.ts", () => {
+    const text = read("lib/types.ts");
+    expect(text.match(/^export (?:interface \w+|type \w+ = (?!\w+\[")).*$/gm) ?? []).toEqual([]);
+  });
+
+  // pack-argus-assay-72399b0daf: vitest strips types, so the check above holds only through `npm run typecheck`.
+  // This one runs here: the pinned wire schema the types are generated from names no prompt field on any request
+  // that makes a draft or a sample.
+  it("finds no prompt field in the pinned schema's draft or sample requests", () => {
+    const defs = (JSON.parse(readFileSync(join(src, "..", "schema", "mint-wire.schema.json"), "utf8")) as { $defs: Record<string, { properties?: object }> }).$defs;
+    for (const name of ["CreateDraft", "CreateTeaserDraft", "SampleRequest"]) {
+      expect(defs[name], `${name} is in the schema`).toBeDefined();
+      expect(Object.keys(defs[name].properties ?? {}).filter((k) => /prompt|negative/i.test(k)), name).toEqual([]);
+    }
+  });
+
   it("picks every template variable from a list, and types no prompt, outside the authoring module", () => {
     for (const file of sources.filter((f) => f.endsWith(".tsx") && !AUTHORING.includes(f))) {
       const text = read(file);

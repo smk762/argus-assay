@@ -58,6 +58,11 @@ describe("the tape", () => {
     expect(checkPublic('"url": "http://192.168.200.20:8108"', "x")[0]).toMatch(/LAN address/);
     // A 32-byte hash is not an address.
     expect(checkPublic(`"hash": "0x${"ab".repeat(32)}"`, "x")).toEqual([]);
+    // pack-argus-assay-1076f1e1f3: a key is 0x + 64 hex too, so one under a name that isn't a hash's is refused.
+    expect(checkPublic(`"asset_id": "0x${"ab".repeat(32)}", "contentHash": "0x${"cd".repeat(32)}"`, "x")).toEqual([]);
+    expect(checkPublic(`"signer": "0x${"ab".repeat(32)}"`, "x")[0]).toMatch(/32-byte value .* "signer".* may be a key/);
+    expect(checkPublic(`"note": "0x${"ab".repeat(32)}"`, "x")[0]).toMatch(/may be a key/);
+    for (const name of ["signer_key", "signingKey", "pk", "keystore", "wallet_json"]) expect(checkPublic(`"${name}": "x"`, "x")[0], name).toMatch(/key/);
   });
 
   it("refuses an image that carries text metadata, and a font name that isn't public", () => {
@@ -87,6 +92,10 @@ describe("the tape", () => {
     name.copy(font, 46);
     expect(checkBinary(font, "x.ttf")[0]).toMatch(/home path/);
     for (const f of tape().files.filter((f) => f.endsWith(".ttf"))) expect(checkBinary(readFileSync(join(FIXTURE, f)), f)).toEqual([]);
+    // pack-argus-assay-46b7bb51b1: a WOFF's tables are compressed and it may carry a metadata block; the gate can't
+    // read it, so it refuses it rather than publish it unchecked.
+    expect(checkBinary(Buffer.from("wOF2\0\0\0\0"), "x.woff2")[0]).toMatch(/can't check this file/);
+    expect(checkBinary(Buffer.from("wOFF\0\0\0\0"), "x.woff")[0]).toMatch(/can't check this file/);
   });
 
   it("refuses a provenance note that isn't public (it comes from no fixture file)", () => {

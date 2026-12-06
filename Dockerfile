@@ -3,8 +3,8 @@ WORKDIR /app
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ .
-# Baked in: the browser calls argus-mint at this URL. With ASSAY_MINT_PROXY set, use /mint and
-# assay proxies argus-mint itself (one origin, one port).
+# Baked in: the browser calls argus-mint at this URL. With ASSAY_MINT_PROXY set, assay proxies argus-mint
+# itself (one origin, one port) and NEXT_PUBLIC_MINT_URL must be /mint: next.config.ts stops the build otherwise.
 ARG NEXT_PUBLIC_MINT_URL=http://localhost:8108
 ARG ASSAY_MINT_PROXY=
 ENV NEXT_PUBLIC_MINT_URL=$NEXT_PUBLIC_MINT_URL ASSAY_MINT_PROXY=$ASSAY_MINT_PROXY

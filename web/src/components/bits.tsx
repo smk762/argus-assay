@@ -6,7 +6,7 @@ import { docsUrl, type DocsTopic } from "@/lib/mintDocs";
 import { CATALOGUE_STATUS, DRAFT_STATUS, shortHash, type Tone } from "@/lib/status";
 import type { CatalogueStatus, DraftStatus } from "@/lib/types";
 
-import { Badge } from "./ui";
+import { Badge, Spinner } from "./ui";
 
 const TONE: Record<Tone, string> = {
   ok: "border-success/50 text-success",
@@ -61,6 +61,19 @@ export function PageTitle({ children, aside }: { children: ReactNode; aside?: Re
       <h1 className="font-display text-heading font-semibold">{children}</h1>
       {aside}
     </div>
+  );
+}
+
+/**
+ * A page's heading over a spinner, for its loading render. The static export's HTML is that render, so
+ * without this the hosted demo's pages ship with no h1 (#77).
+ */
+export function PageLoading({ title }: { title: ReactNode }) {
+  return (
+    <>
+      <PageTitle>{title}</PageTitle>
+      <Spinner />
+    </>
   );
 }
 

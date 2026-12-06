@@ -27,6 +27,7 @@ lists the rules with no check here yet. A new rule goes in as a check plus a row
 | An address not on `make_tape.mjs`'s allowlist, or a secret, in the tape | `static.test.ts` "refuses an address that isn't on the allowlist, and secrets by name" |
 | `demoMint.ts` and `mock_mint.mjs` answering differently | `parity.test.ts` (runs the mock, asks both the same requests: every list, draft and sample job, 404s, a review, catalogue decisions, every project's backgrounds, tracker, training views and `/posts/ready`; `PARITY_FIXTURE` runs it over a dry run's recording) |
 | A static demo page without its CSP | `check-static.mjs` (CI `pages`) |
+| A static demo page without exactly one `<h1>` (its HTML is the loading render, so a heading drawn only from loaded data is missing) | `check-static.mjs` (CI `pages`); `components/bits.tsx` `PageLoading` |
 | Wire types, imported docs or the demo fixture out of step with the pin | `wire:check` (CI `web`); `sync.test.ts`; `mint-drift.yml` flags argus-mint `dev` moving past the pin |
 | An imported doc carrying a private IP, a home path or an email | `docs-pull.mjs`'s opsec gate (at import; the hashes in `sync.test.ts` then hold the files) |
 | An imported doc running markup or loading anything from elsewhere | `mintDocs.test.ts` "drops raw HTML and unsafe links…", "loads no image" |

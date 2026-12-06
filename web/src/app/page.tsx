@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
-import { DocLink, DraftBadge, PageTitle, useLoad } from "@/components/bits";
+import { DocLink, DraftBadge, PageLoading, PageTitle, useLoad } from "@/components/bits";
 import { ExpandIcon } from "@/components/icons";
 import { Lightbox } from "@/components/Lightbox";
 import { Button, Notice, Spinner } from "@/components/ui";
@@ -14,20 +14,10 @@ import { draftHref, type Filter, FILTERS, matches, parseFilter } from "@/lib/que
 import { awaitingText, shortAddress } from "@/lib/status";
 import { when } from "@/lib/time";
 
-/**
- * The queue; `?status=` picks the filter (so a draft's Back returns to it), and reading the query needs a Suspense boundary.
- * The static export bakes only the fallback into the HTML, so the fallback carries the page's h1 too (#77).
- */
+/** The queue; `?status=` picks the filter (so a draft's Back returns to it), and reading the query needs a Suspense boundary. */
 export default function QueuePage() {
   return (
-    <Suspense
-      fallback={
-        <>
-          <PageTitle>Review queue</PageTitle>
-          <Spinner />
-        </>
-      }
-    >
+    <Suspense fallback={<PageLoading title="Review queue" />}>
       <Queue />
     </Suspense>
   );

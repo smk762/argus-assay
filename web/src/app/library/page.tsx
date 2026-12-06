@@ -4,10 +4,10 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { INPUT, PageTitle, useLoad } from "@/components/bits";
+import { INPUT, PageLoading, PageTitle, useLoad } from "@/components/bits";
 import { Lightbox } from "@/components/Lightbox";
 import { useMint } from "@/components/MintProvider";
-import { Notice, Spinner } from "@/components/ui";
+import { Notice } from "@/components/ui";
 import { getLibrary, libraryImage } from "@/lib/api";
 import { staticDemo } from "@/lib/demo";
 import { byFamily, checkpointName } from "@/lib/status";
@@ -21,7 +21,7 @@ export default function LibraryPage() {
   const [big, setBig] = useState<string | null>(null);
   if (health && !served) return <Notice>This server has no pre-rendered library.</Notice>;
   if (error) return <Notice tone="error">{error}</Notice>;
-  if (!data) return <Spinner />;
+  if (!data) return <PageLoading title="Library" />;
   const families = byFamily(data.models);
   const models = families.flatMap((f) => f.models);
   const groups = Array.from(new Set(data.items.map((i) => i.group))).sort((a, b) => a - b);

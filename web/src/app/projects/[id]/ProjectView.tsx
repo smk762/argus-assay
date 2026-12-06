@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
 
-import { CatalogueBadge, DocLink, Hash, INPUT, PageTitle, useLoad } from "@/components/bits";
+import { CatalogueBadge, DocLink, Hash, INPUT, PageLoading, PageTitle, useLoad } from "@/components/bits";
 import { useMint } from "@/components/MintProvider";
 import { BackgroundsSection } from "@/components/Backgrounds";
 import { FileEditor, type Choices } from "@/components/ProjectEditors";
@@ -496,7 +496,7 @@ function Detail() {
   const choices = { data: lists.data ? ({ ...lists.data, backgrounds: backgrounds.data?.sets ?? [] } satisfies Choices) : null, error: lists.error };
   const off = useAuthoring();
   if (project.error) return <Notice tone="error">{project.error}</Notice>;
-  if (!project.data) return <Spinner />;
+  if (!project.data) return <PageLoading title="Teaser project" />;
   const detail = project.data;
   const own = projectFile(detail);
   const title = own ? String(own.doc.title ?? id) : id;
@@ -557,7 +557,7 @@ function Detail() {
 
 export default function ProjectView() {
   return (
-    <Suspense fallback={<Spinner />}>
+    <Suspense fallback={<PageLoading title="Teaser project" />}>
       <Detail />
     </Suspense>
   );

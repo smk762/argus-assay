@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 
-import { CatalogueBadge, DocLink, Hash, PageTitle, useLoad } from "@/components/bits";
-import { Card, Notice, SectionTitle, Spinner } from "@/components/ui";
+import { CatalogueBadge, DocLink, Hash, PageLoading, PageTitle, useLoad } from "@/components/bits";
+import { Card, Notice, SectionTitle } from "@/components/ui";
 import { getBios, getFrames, getTemplates } from "@/lib/api";
 import { catalogueHref } from "@/lib/catalogueRoute";
 import type { CatalogueStatus } from "@/lib/types";
@@ -26,7 +26,7 @@ function Row({ href, title, status, hash, detail }: { href: string; title: strin
 export default function CataloguePage() {
   const all = useLoad(() => Promise.all([getTemplates(), getFrames(), getBios()]));
   if (all.error) return <Notice tone="error">{all.error}</Notice>;
-  if (!all.data) return <Spinner />;
+  if (!all.data) return <PageLoading title="Catalogue" />;
   const [templates, frames, bios] = all.data;
   return (
     <>

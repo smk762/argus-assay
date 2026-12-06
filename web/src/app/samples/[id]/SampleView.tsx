@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { PageTitle, useLoad } from "@/components/bits";
+import { PageLoading, PageTitle, useLoad } from "@/components/bits";
 import { ExpandIcon } from "@/components/icons";
 import { Lightbox } from "@/components/Lightbox";
 import { StepNav } from "@/components/StepNav";
@@ -47,7 +47,7 @@ export default function SampleView() {
       clearTimeout(timer);
     };
   }, [id]);
-  if (!job) return error ? <Notice tone="error">{error}</Notice> : <Spinner />;
+  if (!job) return error ? <Notice tone="error">{error}</Notice> : <PageLoading title="Sample job" />;
   const ids = jobs.data?.items.map((j) => j.id) ?? [];
   const at = ids.indexOf(job.id);
   const nav =

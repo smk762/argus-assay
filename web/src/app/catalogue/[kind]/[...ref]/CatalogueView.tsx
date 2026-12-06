@@ -6,7 +6,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
 import { DecisionPanel, SampleRunner, TemplateCheckPanel, useTemplateCheck } from "@/components/Catalogue";
-import { CatalogueBadge, DocLink, Field, Hash, INPUT, PageTitle, useLoad } from "@/components/bits";
+import { CatalogueBadge, DocLink, Field, Hash, INPUT, PageLoading, PageTitle, useLoad } from "@/components/bits";
 import { Button, Card, Kv, Notice, SectionTitle, Spinner } from "@/components/ui";
 import { frameOverlay, getBios, getDrafts, getFrames, getSamples, getTemplates, previewFrame } from "@/lib/api";
 import { parseCatalogueRef } from "@/lib/catalogueRoute";
@@ -279,7 +279,7 @@ function Detail() {
   const checked = kind === "template" ? all.data?.[0].find((x) => x.template.id === id && x.template.version === v) : undefined;
   const check = useTemplateCheck(id, v, Boolean(checked && checked.template.status !== "retired"));
   if (all.error) return <Notice tone="error">{all.error}</Notice>;
-  if (!all.data) return <Spinner />;
+  if (!all.data) return <PageLoading title="Catalogue file" />;
   const [templates, frames, bios] = all.data;
   const t = kind === "template" ? templates.find((x) => x.template.id === id && x.template.version === v) : undefined;
   const f = kind === "frame" ? frames.find((x) => x.frame.id === id && x.frame.version === v) : undefined;
@@ -338,7 +338,7 @@ function Detail() {
 
 export default function CatalogueView() {
   return (
-    <Suspense fallback={<Spinner />}>
+    <Suspense fallback={<PageLoading title="Catalogue file" />}>
       <Detail />
     </Suspense>
   );

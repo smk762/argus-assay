@@ -4,7 +4,7 @@
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
-import { DocLink, DraftBadge, Hash, INPUT, PageTitle, useLoad } from "@/components/bits";
+import { DocLink, DraftBadge, Hash, INPUT, PageLoading, PageTitle, useLoad } from "@/components/bits";
 import { AutoCheckPanel } from "@/components/AutoCheck";
 import { CardEditor } from "@/components/CardEditor";
 import { Posts, TeaserMade } from "@/components/TeaserDraft";
@@ -225,7 +225,7 @@ export default function DraftView() {
   // result, the unframed view, the open editor) starts fresh with each draft rather than showing the last one's.
   const { id } = useParams<{ id: string }>();
   return (
-    <Suspense fallback={<Spinner />}>
+    <Suspense fallback={<PageLoading title="Draft" />}>
       <Draft key={id} id={id} />
     </Suspense>
   );
@@ -243,7 +243,7 @@ function Draft({ id }: { id: string }) {
   const { health } = useMint();
   const d = updated ?? data;
   if (error) return <Notice tone="error">{error}</Notice>;
-  if (!d) return <Spinner />;
+  if (!d) return <PageLoading title="Draft" />;
   const draft = d.draft;
   // A teaser draft (argus-mint's `kind`): its text is the reviewed line's, so there is no editor and no bio,
   // and its record is the files it was made from rather than a template.

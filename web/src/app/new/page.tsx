@@ -4,7 +4,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
-import { DocLink, Field, INPUT, PageTitle, useLoad } from "@/components/bits";
+import { DocLink, Field, INPUT, PageLoading, PageTitle, useLoad } from "@/components/bits";
 import { CheckpointOptions, LoraPicker } from "@/components/Checkpoints";
 import { LibraryPicker } from "@/components/LibraryPicker";
 import { useMint } from "@/components/MintProvider";
@@ -23,7 +23,7 @@ const fill = (prompt: string, values: Record<string, string>) => prompt.replace(
 /** `?library=<id>` preselects a library entry, and reading the query needs a Suspense boundary. */
 export default function NewDraft() {
   return (
-    <Suspense fallback={<Spinner />}>
+    <Suspense fallback={<PageLoading title="New draft" />}>
       <NewDraftForm />
     </Suspense>
   );
@@ -86,7 +86,7 @@ function NewDraftForm() {
           ? "Pick a portrait from the library."
           : null;
   if (all.error) return <Notice tone="error">{all.error}</Notice>;
-  if (!all.data) return <Spinner />;
+  if (!all.data) return <PageLoading title="New draft" />;
   return (
     <>
       <PageTitle aside={<DocLink topic="making-a-draft">How a draft is made</DocLink>}>New draft</PageTitle>

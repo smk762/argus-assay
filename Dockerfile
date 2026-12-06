@@ -15,6 +15,8 @@ WORKDIR /app
 ENV NODE_ENV=production
 # The port next listens on; compose publishes the same number so the logs match the URL.
 ENV PORT=3108
-COPY --from=build /app ./
+# Run as the image's unprivileged `node` user, not root. It owns /app so next can write .next/cache.
+COPY --from=build --chown=node:node /app ./
+USER node
 EXPOSE 3108
 CMD ["npm", "start"]

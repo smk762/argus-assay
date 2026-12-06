@@ -41,6 +41,27 @@ jobs:
         working-directory: web
       - run: make pages
 
+  # The image (Dockerfile): its build stage has web/ alone, so this catches the app reaching outside it,
+  # and checks the server runs as `node` and answers.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t argus-assay:ci .
+      - name: Smoke-test the image
+        run: |
+          test "$(docker run --rm argus-assay:ci id -u)" = 1000
+          docker run -d --name assay -p 127.0.0.1:3108:3108 argus-assay:ci
+          for _ in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3108/ || true)
+            [ "$code" = 200 ] && exit 0
+            sleep 1
+          done
+          docker logs assay
+          echo "GET / never returned 200 (last: $code)"
+          exit 1
+
   # The Dragonhound shared design layer (web/vendor/dh) is vendored from
   # dragonhound-site/shared and must not be edited here. Fails if a vendored file
   # changed locally or no longer matches the published v1 manifest; a newer

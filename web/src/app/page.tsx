@@ -14,10 +14,20 @@ import { draftHref, type Filter, FILTERS, matches, parseFilter } from "@/lib/que
 import { awaitingText, shortAddress } from "@/lib/status";
 import { when } from "@/lib/time";
 
-/** The queue; `?status=` picks the filter (so a draft's Back returns to it), and reading the query needs a Suspense boundary. */
+/**
+ * The queue; `?status=` picks the filter (so a draft's Back returns to it), and reading the query needs a Suspense boundary.
+ * The static export bakes only the fallback into the HTML, so the fallback carries the page's h1 too (#77).
+ */
 export default function QueuePage() {
   return (
-    <Suspense fallback={<Spinner />}>
+    <Suspense
+      fallback={
+        <>
+          <PageTitle>Review queue</PageTitle>
+          <Spinner />
+        </>
+      }
+    >
       <Queue />
     </Suspense>
   );

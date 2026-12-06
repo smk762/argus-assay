@@ -101,7 +101,7 @@ In docker: `docker compose up` (with `COMPOSE_PROFILES=mock` from `.env.example`
 make pages     # the fixture as a data tape, exported to web/out/: pure static files, a hash CSP on every page
 ```
 
-`.github/workflows/pages.yml` deploys it to Cloudflare Pages from every `dev` commit that passes CI.
+`.github/workflows/pages.yml` deploys it to Cloudflare Pages: a `v*` release tag deploys production (assay.dragonhound.dev), and every `dev` commit that passes CI deploys staging (`dev.argus-assay.pages.dev`, noindex). See [ADR-0010](docs/adr/0010-deploy-the-hosted-demo-through-argus-ci-and-production-from-release-tags.md).
 
 The static build (`ASSAY_STATIC=1`) needs no argus-mint. The page answers its own calls from the tape (`web/public/data-tape/`, made from `fixture/` by `scripts/make_tape.mjs`) in the browser:
 - Reviews, the owner's card editor, publishing (the recorded result) and catalogue decisions work, in the tab until reload.

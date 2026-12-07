@@ -12,6 +12,7 @@ import {
   rerunIdentityCheck,
   resetHealthMemo,
   reviewBackground,
+  ReviewedContentChanged,
   reviewProjectFile,
   saveProjectFile,
   startBackgrounds,
@@ -62,7 +63,7 @@ describe("teaser project writes are gated on author_catalogue", () => {
     vi.stubGlobal("fetch", fetch);
     resetHealthMemo(health({ moderate: true, review_catalogue: true, create_drafts: true, author_catalogue: false }));
     await expect(saveProjectFile("p", "line", "a", 1, { text: "x" })).rejects.toBeInstanceOf(CapabilityRefused);
-    await expect(reviewProjectFile("p", "line", "a", 1, "approve", "me")).rejects.toBeInstanceOf(CapabilityRefused);
+    await expect(reviewProjectFile("p", "line", "a", 1, "approve", "me", "0xab")).rejects.toBeInstanceOf(CapabilityRefused);
     expect(fetch).not.toHaveBeenCalled();
   });
   it("saves {doc} with the moderator token, to the file's path", async () => {
@@ -76,13 +77,45 @@ describe("teaser project writes are gated on author_catalogue", () => {
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
     expect(JSON.parse(init.body as string)).toEqual({ doc: { prompt: "a lamp room" } });
   });
+  const project = (hash: string) => ({ id: "example-teasers", files: [{ kind: "teasers", id: "example-teasers", version: 1, hash }] });
   it("shows an approval refusal as argus-mint's message, word for word", async () => {
     const detail = "teasers link files that aren't approved: identity lamp v1, line every-boat v1";
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail }), { status: 409 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === "POST" ? new Response(JSON.stringify({ detail }), { status: 409 }) : new Response(JSON.stringify(project("0xab")), { status: 200 }),
+      ),
+    );
     resetHealthMemo(health({ author_catalogue: true }));
-    const refusal = reviewProjectFile("example-teasers", "teasers", "example-teasers", 1, "approve", "me");
+    const refusal = reviewProjectFile("example-teasers", "teasers", "example-teasers", 1, "approve", "me", "0xab");
     await expect(refusal).rejects.toBeInstanceOf(ApiError);
     await expect(refusal).rejects.toMatchObject({ message: detail, status: 409 });
+  });
+});
+
+// pack-argus-assay-e6d8598e49: a draft is saved in place, so a decision is for the content the reviewer was shown.
+describe("a project file's review is for the content the reviewer saw", () => {
+  const project = (hash: string) => ({ id: "p", files: [{ kind: "line", id: "a", version: 1, hash }] });
+  const serve = (hash: string) => {
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
+      new Response(JSON.stringify(init?.method === "POST" ? { status: "approved" } : project(hash)), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    resetHealthMemo(health({ author_catalogue: true }));
+    return fetch;
+  };
+  it("sends the decision when the file is still the one shown", async () => {
+    const fetch = serve("0xab");
+    await reviewProjectFile("p", "line", "a", 1, "approve", "me", "0xab");
+    expect(fetch.mock.calls.map(([url, init]) => `${init?.method ?? "GET"} ${new URL(url as string, "http://x").pathname}`)).toEqual([
+      "GET /projects/p",
+      "POST /projects/p/files/line/a/1/review",
+    ]);
+  });
+  it("sends nothing when the file was saved again since the page loaded", async () => {
+    const fetch = serve("0xcd");
+    await expect(reviewProjectFile("p", "line", "a", 1, "approve", "me", "0xab")).rejects.toBeInstanceOf(ReviewedContentChanged);
+    expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   });
 });
 

@@ -267,7 +267,25 @@ export async function saveProjectFile(
   return post(projectFilePath(project, kind, item, version), { doc }, true);
 }
 
-/** Approve a draft project file or retire an approved one (moderator token). A refusal is argus-mint's message, as sent. */
+/** The file the reviewer was shown is no longer the one argus-mint holds: it was saved again since the page loaded. */
+export class ReviewedContentChanged extends ApiError {
+  constructor(file: string, seen: string, now: string | null) {
+    super(
+      now
+        ? `${file} changed since this page loaded (shown ${seen.slice(0, 12)}…, now ${now.slice(0, 12)}…): reload and review it again`
+        : `${file} is gone since this page loaded: reload`,
+      409,
+    );
+  }
+}
+
+/**
+ * Approve a draft project file or retire an approved one (moderator token). A refusal is argus-mint's message, as sent.
+ * `seenHash` is the hash shown with the content the reviewer read (pack-argus-assay-e6d8598e49): a draft is saved in
+ * place, so the file is read again just before the decision, and a different hash stops it. argus-mint's review body
+ * takes no hash yet, so this narrows the window rather than closes it; argus-mint itself refuses only a save made
+ * while it checks.
+ */
 export async function reviewProjectFile(
   project: string,
   kind: ProjectFile["kind"],
@@ -275,8 +293,11 @@ export async function reviewProjectFile(
   version: number,
   decision: "approve" | "retire",
   by: string,
+  seenHash: string,
 ): Promise<ProjectFile> {
   await requireCapability("author_catalogue");
+  const now = (await getProject(project)).files.find((f) => f.kind === kind && f.id === item && f.version === version);
+  if (now?.hash !== seenHash) throw new ReviewedContentChanged(`${kind} ${item} v${version}`, seenHash, now?.hash ?? null);
   return post(`${projectFilePath(project, kind, item, version)}/review`, { decision, by }, true);
 }
 

@@ -1,10 +1,10 @@
 // The static demo: the tape made from fixture/, the in-browser argus-mint over it, and the client's
 // static branch, which must read only the tape (never argus-mint's URL).
-import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -388,5 +388,39 @@ describe("the client's static branch", () => {
     ])
       await expect(write()).rejects.toBeInstanceOf(api.CapabilityRefused);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+// pack-argus-assay-17e4d02f23: on a Node with recursive readdir but no Dirent.parentPath (18.17-18.19, 20.1-20.11),
+// check-static still reads the export and reports its problems, rather than crash in path.join.
+describe("check-static on an older Node", () => {
+  it("lists the export's files from Dirent.path when Dirent.parentPath is missing", () => {
+    const dir = mkdtempSync(join(tmpdir(), "assay-check-static-"));
+    try {
+      const out = join(dir, "out");
+      mkdirSync(out);
+      writeFileSync(join(out, "index.html"), "<html><body></body></html>");
+      // Node 20.1-20.11's Dirent: `path`, no `parentPath`.
+      const preload = join(dir, "old-dirent.mjs");
+      writeFileSync(
+        preload,
+        [
+          'import fs from "node:fs";',
+          'import { syncBuiltinESMExports } from "node:module";',
+          "const readdirSync = fs.readdirSync;",
+          "fs.readdirSync = (...a) => readdirSync(...a).map((e) => {",
+          '  if (e && typeof e === "object" && "parentPath" in e) { const at = e.parentPath; delete e.parentPath; e.path = at; }',
+          "  return e;",
+          "});",
+          "syncBuiltinESMExports();",
+        ].join("\n"),
+      );
+      const script = fileURLToPath(new URL("../../scripts/check-static.mjs", import.meta.url));
+      const run = spawnSync(process.execPath, ["--import", pathToFileURL(preload).href, script, out], { encoding: "utf8" });
+      expect(run.stderr).not.toContain("ERR_INVALID_ARG_TYPE");
+      expect(run.stderr).toContain("index.html has no CSP <meta>");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

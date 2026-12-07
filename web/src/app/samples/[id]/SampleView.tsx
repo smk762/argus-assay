@@ -18,7 +18,13 @@ import { checkpointName, loraText, SAMPLE_STATUS, statusText } from "@/lib/statu
 import type { SampleJob } from "@/lib/types";
 
 export default function SampleView() {
+  // Prev and Next keep this page mounted and change only the id: keyed on it, a job's own state (the job, a failed
+  // poll's error, the open enlarged image) starts fresh with each job rather than showing the last one's.
   const { id } = useParams<{ id: string }>();
+  return <Sample key={id} id={id} />;
+}
+
+function Sample({ id }: { id: string }) {
   const [job, setJob] = useState<SampleJob | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [big, setBig] = useState<number | null>(null);

@@ -3,7 +3,7 @@
  * answers that the hosted demo never sees (new drafts, sample runs, project saves, paths it must refuse).
  */
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,29 +19,33 @@ const MOCK = fileURLToPath(new URL("../../../scripts/mock_mint.mjs", import.meta
 let mock: ChildProcess;
 let base = "";
 
-beforeAll(async () => {
+/** Starts the mock on a random port over `fixture`; resolves with the process and its address. */
+async function startMock(fixture: string): Promise<{ proc: ChildProcess; url: string }> {
   const port = 20000 + Math.floor(Math.random() * 20000);
-  mock = spawn(process.execPath, [MOCK], {
-    env: { ...process.env, MOCK_PORT: String(port), MOCK_STEP_MS: "0", MOCK_FIXTURE: FIXTURE },
+  const proc = spawn(process.execPath, [MOCK], {
+    env: { ...process.env, MOCK_PORT: String(port), MOCK_STEP_MS: "0", MOCK_FIXTURE: fixture },
     stdio: ["ignore", "pipe", "inherit"],
   });
-  await new Promise<void>((resolve, reject) => {
-    mock.stdout!.on("data", (b: Buffer) => {
+  const url = await new Promise<string>((resolve, reject) => {
+    proc.stdout!.on("data", (b: Buffer) => {
       const at = /mock argus-mint on (http:\/\/\S+)/.exec(b.toString());
-      if (!at) return;
-      base = at[1];
-      resolve();
+      if (at) resolve(at[1]);
     });
-    mock.on("exit", (code) => reject(new Error(`the mock exited (${code})`)));
+    proc.on("exit", (code) => reject(new Error(`the mock exited (${code})`)));
   });
+  return { proc, url };
+}
+
+beforeAll(async () => {
+  ({ proc: mock, url: base } = await startMock(FIXTURE));
 }, 20_000);
 
 afterAll(() => {
   mock?.kill();
 });
 
-async function ask(method: "GET" | "POST", path: string, body?: unknown) {
-  const r = await fetch(`${base}${path}`, {
+async function ask(method: "GET" | "POST", path: string, body?: unknown, at = base) {
+  const r = await fetch(`${at}${path}`, {
     method,
     headers: { "Content-Type": "application/json", Authorization: "Bearer test" },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -164,5 +168,42 @@ describe("the mock's project files", () => {
       expect(m.post(`/projects/example-teasers/files/${kind}/example-teasers/1`, { doc: {} })?.status, kind).toBe(404);
     }
     expect(JSON.stringify(m.get("/projects/example-teasers"))).toBe(before);
+  });
+});
+
+// pack-argus-assay-f36e6752a3, pack-argus-assay-7b79209749: another recording (MOCK_FIXTURE) may lack a pending
+// draft to clone or a published result to reuse; the mock says so instead of throwing a 500 mid-change.
+describe("the mock over a recording with no pending or published draft", () => {
+  let bare: ChildProcess;
+  let at = "";
+  let dir = "";
+  let approved = "";
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), "assay-mock-"));
+    cpSync(FIXTURE, dir, { recursive: true });
+    const list = JSON.parse(readFileSync(join(dir, "drafts.json"), "utf8")) as DraftList;
+    const keep = list.items.filter((d) => d.status === "approved").slice(0, 1);
+    approved = keep[0].id;
+    writeFileSync(join(dir, "drafts.json"), JSON.stringify({ ...list, items: keep, total: keep.length }));
+    ({ proc: bare, url: at } = await startMock(dir));
+  }, 20_000);
+
+  afterAll(() => {
+    bare?.kill();
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("refuses a new draft with a 503 when there is no pending draft to clone", async () => {
+    const made = await ask("POST", "/drafts", { name: "Fresh", to: "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC" }, at);
+    expect(made.status).toBe(503);
+  });
+
+  it("refuses to publish with a 503 when there is no published result, and leaves the draft as it was", async () => {
+    const r = await ask("POST", `/drafts/${approved}/publish`, { deadline: 1900000000 }, at);
+    expect(r.status).toBe(503);
+    const d = (await ask("GET", `/drafts/${approved}`, undefined, at)).body as DraftDetail;
+    expect(d.status).toBe("approved");
+    expect(d.published ?? null).toBeNull();
   });
 });

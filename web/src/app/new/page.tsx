@@ -10,6 +10,7 @@ import { LibraryPicker } from "@/components/LibraryPicker";
 import { useMint } from "@/components/MintProvider";
 import { Card, Kv, Notice, SectionTitle, Spinner } from "@/components/ui";
 import { createDraft, getBios, getFrames, getLibrary, getTemplates, libraryImage } from "@/lib/api";
+import { defaultAsset } from "@/lib/asset";
 import { OFF, staticDemo } from "@/lib/demo";
 import { displaySlots } from "@/lib/slots";
 import { allowedModels, checkpointName, draftSources, loraChoices, samplingHint } from "@/lib/status";
@@ -109,7 +110,7 @@ function NewDraftForm() {
               ...(entry
                 ? { library: entry.id }
                 : { variables: values, seed, ...(modelValue ? { model: modelValue } : {}), ...(chosenLoras.length ? { loras: chosenLoras } : {}) }),
-              asset: asset.trim() || `${name.trim().toLowerCase().replace(/\W+/g, "-")}-${entry ? entry.seed : seed}`,
+              asset: asset.trim() || defaultAsset(name, entry ? entry.seed : seed),
               to: to.trim(),
               name: name.trim(),
               frame: ref(frame),

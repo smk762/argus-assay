@@ -16,7 +16,8 @@ const tapeDir = (process.env.NEXT_PUBLIC_ASSAY_TAPE_URL || "/data-tape").replace
 const problems = [];
 const files = readdirSync(out, { withFileTypes: true, recursive: true })
   .filter((e) => e.isFile())
-  .map((e) => join(e.parentPath, e.name));
+  // Dirent.parentPath arrived in Node 18.20 / 20.12, after recursive readdir (18.17 / 20.1); before it, it was `path`.
+  .map((e) => join(e.parentPath ?? e.path, e.name));
 
 const pages = files.filter((f) => f.endsWith(".html"));
 for (const file of pages) {

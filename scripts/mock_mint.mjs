@@ -233,6 +233,8 @@ createServer(async (req, res) => {
       if (b.library != null && !library) return fail(res, 503, "no pre-rendered library is served here (ARGUS_MINT_LIBRARY_DIR)");
       if (b.library != null && !entry) return fail(res, 404, `no library entry ${b.library}`);
       if (entry && b.model != null && b.model !== entry.model) return fail(res, 422, `library entry ${entry.id} was rendered with ${entry.model}`);
+      // Another recording (MOCK_FIXTURE) may have no pending draft to clone: say so, not a TypeError's 500.
+      if (!pendingAsRecorded) return fail(res, 503, "the fixture has no pending draft to clone");
       const base = structuredClone(pendingAsRecorded);
       const id = id16();
       Object.assign(base.draft, { name: b.name, to: b.to, texts: b.texts ?? {}, created_at: now(), reviews: [], library: entry?.id ?? null });
@@ -308,6 +310,8 @@ createServer(async (req, res) => {
       const d = drafts.get(p[1]);
       if (!d) return fail(res, 404, "no draft");
       if (d.status !== "approved") return fail(res, 409, "the card image still needs approval");
+      // Checked before the draft changes, so a fixture without a published result leaves it as it was.
+      if (!published) return fail(res, 503, "the fixture has no published result to reuse");
       d.published = { ...structuredClone(published), reviews: d.draft.reviews };
       d.published.metadata.name = d.draft.name;
       d.status = "published";

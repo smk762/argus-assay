@@ -1,5 +1,6 @@
 // The static demo: the tape made from fixture/, the in-browser argus-mint over it, and the client's
 // static branch, which must read only the tape (never argus-mint's URL).
+import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -62,6 +63,9 @@ describe("the tape", () => {
     expect(checkPublic(`"asset_id": "0x${"ab".repeat(32)}", "contentHash": "0x${"cd".repeat(32)}"`, "x")).toEqual([]);
     expect(checkPublic(`"signer": "0x${"ab".repeat(32)}"`, "x")[0]).toMatch(/32-byte value .* "signer".* may be a key/);
     expect(checkPublic(`"note": "0x${"ab".repeat(32)}"`, "x")[0]).toMatch(/may be a key/);
+    // pack-argus-assay-c6720306e7: only a hash's exact name passes, not any name with "hash" in it.
+    for (const name of ["template_hash", "scene_hash", "identity_hash", "content_hash", "assetId"]) expect(checkPublic(`"${name}": "0x${"ab".repeat(32)}"`, "x"), name).toEqual([]);
+    for (const name of ["signing_hash", "keyHash", "private_key_hash", "hashed_secret_value"]) expect(checkPublic(`"${name}": "0x${"ab".repeat(32)}"`, "x").join(), name).toMatch(/may be a key/);
     for (const name of ["signer_key", "signingKey", "pk", "keystore", "wallet_json"]) expect(checkPublic(`"${name}": "x"`, "x")[0], name).toMatch(/key/);
   });
 
@@ -82,6 +86,7 @@ describe("the tape", () => {
     // A one-table sfnt whose only name (UTF-16BE) is a home path.
     const name = Buffer.from("/home/someone/fonts", "utf16le").swap16();
     const font = Buffer.alloc(12 + 16 + 18 + name.length);
+    font.writeUInt32BE(0x00010000, 0); // sfnt version: TrueType
     font.writeUInt16BE(1, 4);
     font.write("name", 12, "latin1");
     font.writeUInt32BE(28, 20);
@@ -96,6 +101,33 @@ describe("the tape", () => {
     // read it, so it refuses it rather than publish it unchecked.
     expect(checkBinary(Buffer.from("wOF2\0\0\0\0"), "x.woff2")[0]).toMatch(/can't check this file/);
     expect(checkBinary(Buffer.from("wOFF\0\0\0\0"), "x.woff")[0]).toMatch(/can't check this file/);
+    // pack-argus-assay-08a7334d05: the checker goes by magic, not extension. A WOFF, WOFF2 or TTC renamed .ttf, an
+    // sfnt with no name table, and a truncated one are all refused rather than read as having no names.
+    for (const magic of ["wOFF", "wOF2", "ttcf"]) {
+      const renamed = Buffer.from(font);
+      renamed.write(magic, 0, "latin1");
+      expect(checkBinary(renamed, "x.ttf"), magic).toEqual([expect.stringMatching(/can't check this file/)]);
+    }
+    const otto = Buffer.from(font);
+    otto.write("OTTO", 0, "latin1");
+    expect(checkBinary(otto, "x.otf")[0]).toMatch(/home path/);
+    const nameless = Buffer.from(font);
+    nameless.write("glyf", 12, "latin1");
+    expect(checkBinary(nameless, "x.ttf")).toEqual([expect.stringMatching(/can't read this font's name table/)]);
+    expect(checkBinary(font.subarray(0, 32), "x.ttf")).toEqual([expect.stringMatching(/can't read this font's name table/)]);
+  });
+
+  it("runs as a script from a checkout whose path a file URL escapes", () => {
+    // pack-argus-assay-1d05bb8779: under "assay tape #", import.meta.url is percent-encoded and argv[1] isn't.
+    const dir = mkdtempSync(join(tmpdir(), "assay tape #"));
+    try {
+      cpSync(fileURLToPath(new URL("../../../scripts", import.meta.url)), join(dir, "scripts"), { recursive: true });
+      const out = join(dir, "out");
+      execFileSync(process.execPath, [join(dir, "scripts", "make_tape.mjs"), "--fixture", FIXTURE, "--out", out], { encoding: "utf8" });
+      expect(JSON.parse(readFileSync(join(out, "tape.json"), "utf8")).provenance.kind).toBe("recorded");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("refuses a provenance note that isn't public (it comes from no fixture file)", () => {

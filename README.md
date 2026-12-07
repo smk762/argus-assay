@@ -59,7 +59,8 @@ What this UI needs live, what its mock or recording stands in for, and the no-GP
 
 ```bash
 make install
-make mock      # a stand-in argus-mint on :8108, from the recorded fixture (no GPU, darkroom, IPFS or wallet)
+make mock      # a stand-in argus-mint on 127.0.0.1:8108, from the recorded fixture (no GPU, darkroom, IPFS or wallet;
+               # it checks no token, so MOCK_HOST and MOCK_ORIGINS widen it only on purpose)
 make dev       # assay on http://localhost:3108
 ```
 
@@ -87,7 +88,7 @@ https://<LAN_HOST>:3443 {
 
 Then the page's origin is `https://<LAN_HOST>:3443`: list that in `ARGUS_MINT_CORS_ORIGINS` and set `ARGUS_MINT_SIWE_DOMAIN=<LAN_HOST>:3443` (host and port, no scheme). A browser that hasn't trusted Caddy's root certificate shows a warning before the page loads; trust it (`caddy trust`, or import its root into the browser) for a clean demo.
 
-**When the owner can't sign.** argus-mint signs nothing in the browser and can't see the page, so it accepts any signature over the challenge it issued. The domain check is the wallet's: it compares the sign-in's domain with the page's host and warns or refuses when they differ. A refused sign-in shows the wallet's own error, and when the two hosts differ assay adds which domain the sign-in named and the `ARGUS_MINT_SIWE_DOMAIN` value the page needs.
+**When the owner can't sign.** argus-mint checks the signed message on the server: it must be the challenge it issued for that draft, action and image, its domain must be `ARGUS_MINT_SIWE_DOMAIN`, its nonce works once and it expires after ten minutes, and the signer must be the card's owner. What argus-mint can't see is which page asked for the signature, so that check is the wallet's: it compares the sign-in's domain with the page's host and warns or refuses when they differ. A refused sign-in shows the wallet's own error, and when the two hosts differ assay adds which domain the sign-in named and the `ARGUS_MINT_SIWE_DOMAIN` value the page needs.
 
 Making a draft takes as long as darkroom's render and the bio (half a minute to a few minutes). The `/mint` proxy waits up to 10 minutes for argus-mint, longer than Next's 30-second default.
 

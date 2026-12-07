@@ -9,6 +9,8 @@
 // thumbnails of a subset). A draft from it records the entry, but keeps the pending draft's image.
 // It checks no token and no signature, and composites nothing (a frame preview returns a
 // recorded framed image). Its /health says `mock: true`, which offers "Approve as demo owner".
+// Since it checks nothing, it listens on loopback only (MOCK_HOST; a container sets 0.0.0.0 and publishes the port
+// on the host's loopback) and answers CORS only for assay's own origins (MOCK_ORIGINS, comma-separated).
 import { createServer } from "node:http";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
@@ -21,6 +23,9 @@ import { MockTeasers } from "./mock_teasers.mjs";
 const root = process.env.MOCK_FIXTURE ? resolve(process.env.MOCK_FIXTURE) : join(dirname(fileURLToPath(import.meta.url)), "..", "fixture");
 const port = Number(process.env.MOCK_PORT ?? 8108);
 const STEP_MS = Number(process.env.MOCK_STEP_MS ?? 1500);
+// pack-argus-assay-aab5160f94: not every interface, and not every page the user has open, can drive it.
+const host = process.env.MOCK_HOST || "127.0.0.1";
+const origins = new Set((process.env.MOCK_ORIGINS || "http://localhost:3108,http://127.0.0.1:3108").split(",").map((o) => o.trim()).filter(Boolean));
 const read = (rel) => JSON.parse(readFileSync(join(root, rel), "utf8"));
 const png = (rel) => readFileSync(join(root, rel));
 
@@ -109,9 +114,11 @@ const id16 = () => randomBytes(8).toString("hex");
 const now = () => new Date().toISOString();
 
 function send(res, status, body, type = "application/json") {
+  const origin = res.req.headers.origin;
   res.writeHead(status, {
     "Content-Type": type,
-    "Access-Control-Allow-Origin": "*",
+    ...(origin && origins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+    Vary: "Origin",
     "Access-Control-Allow-Headers": "Authorization, Content-Type",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   });
@@ -350,4 +357,4 @@ createServer(async (req, res) => {
   } catch (e) {
     return fail(res, 500, String(e));
   }
-}).listen(port, () => console.log(`mock argus-mint on http://localhost:${port} (fixture: ${root}${existsSync(root) ? "" : " MISSING"})`));
+}).listen(port, host, () => console.log(`mock argus-mint on http://${host}:${port} (fixture: ${root}${existsSync(root) ? "" : " MISSING"})`));

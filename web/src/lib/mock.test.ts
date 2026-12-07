@@ -26,10 +26,14 @@ beforeAll(async () => {
     stdio: ["ignore", "pipe", "inherit"],
   });
   await new Promise<void>((resolve, reject) => {
-    mock.stdout!.on("data", (b: Buffer) => b.toString().includes("mock argus-mint on") && resolve());
+    mock.stdout!.on("data", (b: Buffer) => {
+      const at = /mock argus-mint on (http:\/\/\S+)/.exec(b.toString());
+      if (!at) return;
+      base = at[1];
+      resolve();
+    });
     mock.on("exit", (code) => reject(new Error(`the mock exited (${code})`)));
   });
-  base = `http://127.0.0.1:${port}`;
 }, 20_000);
 
 afterAll(() => {
@@ -55,6 +59,15 @@ describe("the mock argus-mint", () => {
     expect(d.draft.edits ?? []).toEqual([]);
     expect(d.draft.bio?.text).not.toBe("An edited bio.");
     expect(d.draft.style ?? null).toBeNull();
+  });
+
+  // pack-argus-assay-aab5160f94: it checks no token, so it listens on loopback and lets only assay's pages call it.
+  it("listens on loopback and answers CORS only for assay's origin", async () => {
+    expect(new URL(base).hostname).toBe("127.0.0.1");
+    const from = async (origin: string) =>
+      (await fetch(`${base}/health`, { method: "OPTIONS", headers: { Origin: origin } })).headers.get("access-control-allow-origin");
+    expect(await from("http://localhost:3108")).toBe("http://localhost:3108");
+    expect(await from("https://evil.example")).toBeNull();
   });
 
   it("refuses a sample count argus-mint would, rather than run a job that never finishes", async () => {
@@ -128,6 +141,20 @@ describe("the mock's project files", () => {
     });
     expect(teasers?.status).toBe(200);
     expect(teasers?.body.checks.problems.some((p: string) => p.endsWith(`${n}: frame other-project/feed is project other-project's`))).toBe(true);
+  });
+
+  // pack-argus-assay-6f7fe84c92: one project.yaml holds every version, so a new version doesn't replace a reviewed one.
+  it("refuses a new project.yaml version over an approved one, as argus-mint does", () => {
+    const m = new MockProjects(FIXTURE, frames);
+    const detail = JSON.parse(readFileSync(join(FIXTURE, "projects", "example-teasers.json"), "utf8"));
+    const approved = detail.files.find((f: { kind: string }) => f.kind === "project");
+    expect(approved.status).toBe("approved");
+    const doc = Object.fromEntries(Object.entries(approved.doc).filter(([k]) => !["status", "approved_by", "approved_at", "guard", "version"].includes(k)));
+    const res = m.post(`/projects/example-teasers/files/project/example-teasers/${approved.version + 1}`, { doc });
+    expect(res?.status).toBe(409);
+    expect(res?.body.detail).toMatch(/holds approved v1; only a draft one can be replaced/);
+    const files = (m.get("/projects/example-teasers")?.body as { files: { kind: string; version: number; status: string }[] }).files;
+    expect(files.filter((f) => f.kind === "project").map((f) => [f.version, f.status])).toEqual([[approved.version, "approved"]]);
   });
 
   it("knows only its own kinds, not an object's inherited names", () => {

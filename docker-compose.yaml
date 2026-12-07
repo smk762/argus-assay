@@ -30,6 +30,10 @@ services:
       - ./fixture:/repo/fixture:ro
     environment:
       - MOCK_PORT=8108
+      # Every interface inside the container, so the web service and the port below reach it; published on the
+      # host's loopback only, since the mock checks no token.
+      - MOCK_HOST=0.0.0.0
+      - MOCK_ORIGINS=${MOCK_ORIGINS:-http://localhost:3108,http://127.0.0.1:3108}
       - MOCK_STEP_MS=${MOCK_STEP_MS-1500}
     ports:
       - "127.0.0.1:8108:8108"

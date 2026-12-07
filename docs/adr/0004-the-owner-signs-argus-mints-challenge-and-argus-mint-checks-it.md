@@ -25,7 +25,8 @@ approves or rejects" (bd011de).
 - "argus-mint issues a Sign-In with Ethereum challenge naming the draft, the decision and the image hash. The wallet
   signs it and assay relays it. The wallet must be the card's `to`" (`spec.md` "Draft", from b5985c5).
 - The browser decides nothing (`CLAUDE.md` rule 1).
-- Argus-mint can't see the page, so it can't tell whether the sign-in's domain matches it; only the wallet can (#65).
+- Argus-mint can't see the page, so it can't tell whether the page that asked matches the sign-in's domain; only the
+  wallet can (#65). It does check the domain against its own configured one, with the nonce and expiry.
 
 ## Considered options
 
@@ -56,8 +57,12 @@ approves or rejects" (bd011de).
 - Good: assay ships no signing or verifying code, and who the owner is stays argus-mint's call (#46).
 - Good: the signed review was checked against a real argus-mint: in #9 a test wallet signed an edit and a review and the
   server verified both; in #65 an owner approval over HTTPS on a LAN went challenge, `personal_sign`, 200.
-- Bad: a SIWE domain mismatch is caught only by the wallet. Argus-mint accepted a signature whose domain didn't match the
-  page, because it checks the signature against its own challenge (#65; `README.md` "Running it").
+- Bad: a page on another origin is caught only by the wallet. Argus-mint checks the signed message against its own
+  challenge: domain equal to `ARGUS_MINT_SIWE_DOMAIN`, a nonce that works once, a ten-minute expiry, the draft, action
+  and image it was issued for, and the owner's address (argus-mint `server.py`, the owner check). It can't see which
+  page asked the wallet to sign, so in #65 it accepted a signature made on a page whose host wasn't that domain
+  (`README.md` "Running it"). An EIP-4361 wallet compares the message's domain with the asking page and warns or
+  refuses; one that doesn't leaves that to the owner reading the message.
 - Bad: owner sign-in setup depends on `ARGUS_MINT_SIWE_DOMAIN` and `ARGUS_MINT_CORS_ORIGINS`, and some wallets sign only
   on `localhost` or HTTPS (#4; `README.md` "Running it").
 - Gap: no real wallet extension (MetaMask, Rabby) has been run end to end yet; #4 stays open for it (#65).

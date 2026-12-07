@@ -15,7 +15,7 @@
 // (checkBios; the numbers are scripts/bio_fit.json's). The fixture's provenance.json, written by
 // scripts/record_demo.py, gives the tape's kind (sample or recorded) and note; the flags override it.
 // docs/demo-recording.md says how the fixture is recorded.
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readLayers } from "./mock_teasers.mjs";
@@ -59,8 +59,11 @@ const FORBIDDEN = [
   [/\/(?:home|Users)\/[^"\s/]+/, "a home path"],
 ];
 
-/** The fields whose 0x + 64-hex value is a hash or an id derived from one, as argus-mint's wire and the voucher name them. */
-const HASH_FIELD = /hash|^asset_?id$/i;
+/**
+ * The fields whose 0x + 64-hex value is a hash or an id derived from one, as argus-mint's wire and the voucher name
+ * them. Exact names (pack-argus-assay-c6720306e7): "signing_hash" or "private_key_hash" isn't a hash's field.
+ */
+const HASH_FIELD = /^(?:(?:content|template|scene|identity)_?)?hash$|^asset_?id$/i;
 
 export function checkPublic(text, where) {
   const problems = [];
@@ -99,8 +102,17 @@ export function checkBinary(buf, where) {
       if (marker === 0xda || marker === 0xd9) break; // image data follows
       if (marker in JPEG_TEXT) problems.push(`${where}: carries ${JPEG_TEXT[marker]} (text metadata); strip it before recording`);
     }
-  } else if (/\.(ttf|otf)$/i.test(where)) {
-    for (const text of fontNames(buf)) problems.push(...checkPublic(text, `${where} (name table)`));
+  } else if (SFNT.has(buf.toString("latin1", 0, 4))) {
+    // pack-argus-assay-08a7334d05: by magic, not extension, so a WOFF, WOFF2 or TTC renamed .ttf isn't read as an
+    // sfnt whose name table comes out empty. A font whose name table can't be read isn't published either.
+    let names;
+    try {
+      names = fontNames(buf);
+    } catch {
+      names = null; // truncated: an offset runs past the end
+    }
+    if (!names) problems.push(`${where}: the tape can't read this font's name table; record a font that has one`);
+    else for (const text of names) problems.push(...checkPublic(text, `${where} (name table)`));
   } else {
     // pack-argus-assay-46b7bb51b1: a WOFF/WOFF2 font (compressed tables, a metadata block) or anything else this
     // can't read would be published unchecked, so it isn't published.
@@ -109,7 +121,10 @@ export function checkBinary(buf, where) {
   return problems;
 }
 
-/** The strings in an sfnt font's name table (UTF-16BE on Windows/Unicode platforms, else Latin-1). */
+/** An sfnt font's first four bytes: TrueType (0x00010000 or 'true') or CFF ('OTTO'). WOFF, WOFF2 and TTC aren't. */
+const SFNT = new Set(["\0\x01\0\0", "true", "OTTO"]);
+
+/** The strings in an sfnt font's name table (UTF-16BE on Windows/Unicode platforms, else Latin-1), or null without one. */
 function fontNames(buf) {
   const numTables = buf.readUInt16BE(4);
   for (let i = 0; i < numTables; i++) {
@@ -127,7 +142,7 @@ function fontNames(buf) {
     }
     return names;
   }
-  return [];
+  return null;
 }
 
 /**
@@ -370,4 +385,5 @@ function main() {
   console.log(`make_tape: ${tape.provenance.kind} tape in ${relative(ROOT, out)}/ (${tape.drafts.length} drafts, ${tape.samples.length} sample job(s), ${tape.files.length} files)`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+// pack-argus-assay-1d05bb8779: compare paths, not a hand-built URL, which misses a checkout path with a space in it.
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) main();

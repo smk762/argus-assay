@@ -10,7 +10,7 @@ import { BackgroundsSection } from "@/components/Backgrounds";
 import { FileEditor, type Choices } from "@/components/ProjectEditors";
 import { TrainingPanel } from "@/components/Training";
 import { Button, Card, Kv, Notice, SectionTitle, Spinner } from "@/components/ui";
-import { getBackgrounds, getFrames, getProject, getTemplates, reviewProjectFile } from "@/lib/api";
+import { getBackgrounds, getFrames, getProject, getTemplates, ReviewedContentChanged, reviewProjectFile } from "@/lib/api";
 import { catalogueHref } from "@/lib/catalogueRoute";
 import { staticDemo } from "@/lib/demo";
 import {
@@ -296,10 +296,12 @@ function Decision({ projectId, file, off, onDone }: { projectId: string; file: P
             setError(null);
             try {
               saveReviewer(by.trim());
-              await reviewProjectFile(projectId, file.kind, file.id, file.version, action, by.trim());
+              await reviewProjectFile(projectId, file.kind, file.id, file.version, action, by.trim(), file.hash);
               onDone();
             } catch (e) {
-              setError(e instanceof Error ? e.message : String(e));
+              // A file saved since the page loaded is stopped here, before argus-mint is asked.
+              if (e instanceof ReviewedContentChanged) setError(e.message);
+              else setError(`argus-mint refused: ${e instanceof Error ? e.message : String(e)}`);
             } finally {
               setBusy(false);
             }
@@ -311,7 +313,7 @@ function Decision({ projectId, file, off, onDone }: { projectId: string; file: P
       </div>
       {error ? (
         <Notice tone="error" className="mt-2">
-          argus-mint refused: {error}
+          {error}
         </Notice>
       ) : null}
     </div>

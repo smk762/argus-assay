@@ -130,6 +130,20 @@ describe("the mock's project files", () => {
     expect(teasers?.body.checks.problems.some((p: string) => p.endsWith(`${n}: frame other-project/feed is project other-project's`))).toBe(true);
   });
 
+  // pack-argus-assay-6f7fe84c92: one project.yaml holds every version, so a new version doesn't replace a reviewed one.
+  it("refuses a new project.yaml version over an approved one, as argus-mint does", () => {
+    const m = new MockProjects(FIXTURE, frames);
+    const detail = JSON.parse(readFileSync(join(FIXTURE, "projects", "example-teasers.json"), "utf8"));
+    const approved = detail.files.find((f: { kind: string }) => f.kind === "project");
+    expect(approved.status).toBe("approved");
+    const doc = Object.fromEntries(Object.entries(approved.doc).filter(([k]) => !["status", "approved_by", "approved_at", "guard", "version"].includes(k)));
+    const res = m.post(`/projects/example-teasers/files/project/example-teasers/${approved.version + 1}`, { doc });
+    expect(res?.status).toBe(409);
+    expect(res?.body.detail).toMatch(/holds approved v1; only a draft one can be replaced/);
+    const files = (m.get("/projects/example-teasers")?.body as { files: { kind: string; version: number; status: string }[] }).files;
+    expect(files.filter((f) => f.kind === "project").map((f) => [f.version, f.status])).toEqual([[approved.version, "approved"]]);
+  });
+
   it("knows only its own kinds, not an object's inherited names", () => {
     const m = new MockProjects(FIXTURE, frames);
     const before = JSON.stringify(m.get("/projects/example-teasers"));

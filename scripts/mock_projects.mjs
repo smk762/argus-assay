@@ -334,6 +334,11 @@ export class MockProjects {
     if (kind !== "project" && !this.projects.has(pid)) return fail(404, `no project ${pid}: save its project.yaml first`);
     const existing = this.find(pid, kind, id, version);
     if (existing && existing.status !== "draft") return fail(409, `${kind} ${id} v${version} is ${existing.status}; save a new version`);
+    // pack-argus-assay-6f7fe84c92: one project.yaml holds every version, so a new version would overwrite the
+    // reviewed one. argus-mint refuses it unless the current one is a draft; so does the mock.
+    const current = kind === "project" && !existing ? this.projects.get(pid)?.files.find((f) => f.kind === "project") : undefined;
+    if (current && current.status !== "draft")
+      return fail(409, `project.yaml holds ${current.status} v${current.version}; only a draft one can be replaced`);
     // No darkroom here: SingGuard judges nothing, so the saved file holds no verdict.
     const saved = docOrder(kind, { ...doc, approved_by: null, approved_at: null, guard: [] });
     if (!this.projects.has(pid)) this.projects.set(pid, { files: [], recorded: null });

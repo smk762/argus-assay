@@ -59,7 +59,8 @@ What this UI needs live, what its mock or recording stands in for, and the no-GP
 
 ```bash
 make install
-make mock      # a stand-in argus-mint on :8108, from the recorded fixture (no GPU, darkroom, IPFS or wallet)
+make mock      # a stand-in argus-mint on 127.0.0.1:8108, from the recorded fixture (no GPU, darkroom, IPFS or wallet;
+               # it checks no token, so MOCK_HOST and MOCK_ORIGINS widen it only on purpose)
 make dev       # assay on http://localhost:3108
 ```
 

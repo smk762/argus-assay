@@ -5,7 +5,7 @@ DOCKER_NPM = $(call DOCKER_RUN,-w /repo/web $(1)) npm
 WEB_ENV = -e NEXT_PUBLIC_MINT_URL -e ASSAY_DEV_ORIGINS
 NPM ?= $(if $(HOST_NPM),npm,$(call DOCKER_NPM,$(WEB_ENV)))
 NPM_DEV ?= $(if $(HOST_NPM),npm,$(call DOCKER_NPM,-p $(PORT):$(PORT) $(WEB_ENV)))
-NODE ?= $(if $(HOST_NPM),node,$(call DOCKER_RUN,-w /repo -p $(MOCK_PORT):$(MOCK_PORT) -e MOCK_PORT=$(MOCK_PORT) -e MOCK_STEP_MS) node)
+NODE ?= $(if $(HOST_NPM),node,$(call DOCKER_RUN,-w /repo -p 127.0.0.1:$(MOCK_PORT):$(MOCK_PORT) -e MOCK_PORT=$(MOCK_PORT) -e MOCK_HOST=0.0.0.0 -e MOCK_ORIGINS -e MOCK_STEP_MS) node)
 PORT ?= 3108
 MOCK_PORT ?= 8108
 MINT ?= ../argus-mint

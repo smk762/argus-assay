@@ -26,10 +26,14 @@ beforeAll(async () => {
     stdio: ["ignore", "pipe", "inherit"],
   });
   await new Promise<void>((resolve, reject) => {
-    mock.stdout!.on("data", (b: Buffer) => b.toString().includes("mock argus-mint on") && resolve());
+    mock.stdout!.on("data", (b: Buffer) => {
+      const at = /mock argus-mint on (http:\/\/\S+)/.exec(b.toString());
+      if (!at) return;
+      base = at[1];
+      resolve();
+    });
     mock.on("exit", (code) => reject(new Error(`the mock exited (${code})`)));
   });
-  base = `http://127.0.0.1:${port}`;
 }, 20_000);
 
 afterAll(() => {
@@ -55,6 +59,15 @@ describe("the mock argus-mint", () => {
     expect(d.draft.edits ?? []).toEqual([]);
     expect(d.draft.bio?.text).not.toBe("An edited bio.");
     expect(d.draft.style ?? null).toBeNull();
+  });
+
+  // pack-argus-assay-aab5160f94: it checks no token, so it listens on loopback and lets only assay's pages call it.
+  it("listens on loopback and answers CORS only for assay's origin", async () => {
+    expect(new URL(base).hostname).toBe("127.0.0.1");
+    const from = async (origin: string) =>
+      (await fetch(`${base}/health`, { method: "OPTIONS", headers: { Origin: origin } })).headers.get("access-control-allow-origin");
+    expect(await from("http://localhost:3108")).toBe("http://localhost:3108");
+    expect(await from("https://evil.example")).toBeNull();
   });
 
   it("refuses a sample count argus-mint would, rather than run a job that never finishes", async () => {

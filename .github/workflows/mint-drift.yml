@@ -23,11 +23,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           pinned=$(jq -r .mint.tag web/schema/pins.json)
-          head=$(gh api repos/smk762/argus-mint/commits/dev --jq .sha)
+          # argus-mint is public, so this repo's own token can read it. If it ever goes private, this needs a
+          # token secret with read access to it; until then a failed read says so rather than skip the check.
+          head=$(gh api repos/smk762/argus-mint/commits/dev --jq .sha) || {
+            echo "::error::Couldn't read argus-mint's dev HEAD with this repo's token: is smk762/argus-mint still public? A private one needs a token secret with read access."
+            exit 1
+          }
           echo "pinned ${pinned}, mint dev ${head}"
-          if [ "$pinned" = "$head" ]; then exit 0; fi
 
           title="Sync to argus-mint dev (pin is behind)"
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"${title}\"" --json number --jq '.[0].number // empty')
+          if [ "$pinned" = "$head" ]; then
+            # In sync: close the drift issue, if one is open, so it doesn't go on saying the pin is behind.
+            if [ -n "$existing" ]; then
+              gh issue close "$existing" --repo "$GITHUB_REPOSITORY" --comment "The pin now matches argus-mint \`dev\` (\`${head}\`)."
+            fi
+            exit 0
+          fi
+
           body=$(cat <<BODY
           argus-mint \`dev\` is at \`${head}\`; this repo is synced to \`${pinned}\`.
           Changes: https://github.com/smk762/argus-mint/compare/${pinned}...${head}
@@ -39,10 +52,9 @@ jobs:
           3. Re-record the demo fixture at that commit (docs/demo-recording.md; \`--no-render\` from the cache needs no GPU).
           4. \`make check\` and \`make pages\` must pass.
 
-          Opened by .github/workflows/mint-drift.yml; it updates this issue while the pin stays behind.
+          Opened by .github/workflows/mint-drift.yml; it updates this issue while the pin stays behind, and closes it once the pin catches up.
           BODY
           )
-          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"${title}\"" --json number --jq '.[0].number // empty')
           if [ -n "$existing" ]; then
             gh issue edit "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"
           else

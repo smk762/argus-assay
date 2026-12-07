@@ -27,10 +27,12 @@ jobs:
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # On the job, so a skipped run never cancels a deploy.
+    # On the job, so a skipped run never cancels a deploy. One group per environment (a workflow_run's github.ref is
+    # the default branch whatever it deploys, so the ref can't key it), and a deploy under way is never cancelled:
+    # the newest waiting run goes next (pack-argus-assay-844683cc4e).
     concurrency:
-      group: pages-${{ github.ref }}
-      cancel-in-progress: true
+      group: pages-${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging' }}
+      cancel-in-progress: false
     steps:
       - id: plan
         uses: smk762/argus-ci/.github/actions/pages-deploy@9e68932e22d7dcaba7c0536e2385d20e6abcfdc0 # v1.0.0

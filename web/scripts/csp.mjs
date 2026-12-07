@@ -42,7 +42,8 @@ export function sameOriginTape(url) {
 }
 
 /**
- * @param {string} basePath NEXT_PUBLIC_BASE_PATH ("" at the root)
+ * @param {string} basePath the site's base path ("" at the root). The demo is served at the root: next.config sets no
+ *   basePath, so the build passes "". A subpath deploy would set Next's basePath and pass the same value here.
  * @returns {string} The inline script that registers the `default` Trusted Types policy. It returns
  *   an accepted URL unchanged: Turbopack finds its chunk scripts by their exact src attribute.
  */

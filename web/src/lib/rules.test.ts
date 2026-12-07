@@ -57,6 +57,8 @@ function closing(text: string, open: number): number {
 /** Each opening JSX tag of these elements, whole: `{...}` attribute values (an arrow's `=>` too) don't end it. */
 function openingTags(text: string, names: string[]): string[] {
   const out: string[] = [];
+  // `names` is a fixed list of JSX element names in this file, never input.
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
   for (const m of text.matchAll(new RegExp(`<(?:${names.join("|")})\\b`, "g"))) {
     let i = m.index + m[0].length;
     for (; i < text.length && text[i] !== ">"; i++) {
@@ -211,7 +213,12 @@ describe("no free-text prompts outside catalogue authoring (rule 3)", () => {
     const defs = (JSON.parse(readFileSync(join(src, "..", "schema", "mint-wire.schema.json"), "utf8")) as { $defs: Record<string, { properties?: object }> }).$defs;
     for (const name of ["CreateDraft", "CreateTeaserDraft", "SampleRequest"]) {
       expect(defs[name], `${name} is in the schema`).toBeDefined();
-      expect(Object.keys(defs[name].properties ?? {}).filter((k) => /prompt|negative/i.test(k)), name).toEqual([]);
+      // pack-argus-assay-d394d3b870: its fields inline, or the filter below would read none and pass. A request
+      // composed through allOf or $ref has to be resolved here before this check means anything.
+      const props = defs[name].properties;
+      expect(props, `${name}'s fields are inline properties`).toBeTypeOf("object");
+      expect(Object.keys(props!).length, `${name} has fields`).toBeGreaterThan(0);
+      expect(Object.keys(props!).filter((k) => /prompt|negative/i.test(k)), name).toEqual([]);
     }
   });
 
@@ -265,8 +272,12 @@ function spoilerUses(text: string): string[] {
       continue;
     }
     const body = arg.slice(arg.indexOf("=>") + 2);
+    // `param` matched \w+ above, so it carries no regex syntax (and the source read is this repo's own).
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
     const all = body.match(new RegExp(`\\b${param}\\b`, "g"))?.length ?? 0;
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
     const through = body.match(new RegExp(`spoilerText\\(${param}\\)`, "g"))?.length ?? 0;
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
     const keys = body.match(new RegExp(`\\bkey=\\{${param}\\}`, "g"))?.length ?? 0;
     if (!through || all !== through + keys) bad.push(shown);
   }

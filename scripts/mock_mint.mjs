@@ -10,7 +10,8 @@
 // It checks no token and no signature, and composites nothing (a frame preview returns a
 // recorded framed image). Its /health says `mock: true`, which offers "Approve as demo owner".
 // Since it checks nothing, it listens on loopback only (MOCK_HOST; a container sets 0.0.0.0 and publishes the port
-// on the host's loopback) and answers CORS only for assay's own origins (MOCK_ORIGINS, comma-separated).
+// on the host's loopback), answers CORS only for assay's own origins (MOCK_ORIGINS, comma-separated) and takes a
+// write (a JSON POST) only from one of them.
 import { createServer } from "node:http";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
@@ -222,6 +223,13 @@ createServer(async (req, res) => {
       if (project) return send(res, project.status, project.body);
       return fail(res, 404, "not found");
     }
+    // pack-argus-assay-20f68c6730: CORS only hides the answer; a cross-site form post (text/plain, no preflight)
+    // still runs. So a write must come from one of assay's origins and be JSON, which no page elsewhere can send
+    // without a preflight this mock refuses. A browser always sends Origin on a POST; a client that sends none
+    // (curl, a script) says which page it stands for with -H "Origin: ...".
+    const origin = req.headers.origin;
+    if (!origin || !origins.has(origin)) return fail(res, 403, `writes are taken only from assay's origins (MOCK_ORIGINS), not ${origin ?? "a request with no Origin"}`);
+    if (!/^application\/json\s*(?:;|$)/i.test(req.headers["content-type"] ?? "")) return fail(res, 415, "a write's body is application/json");
     const b = await body(req);
     const authored = projects.post(url.pathname, b);
     if (authored) return send(res, authored.status, authored.body);

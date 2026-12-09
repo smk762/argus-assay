@@ -45,13 +45,15 @@ export const ADDRESSES = {
 
 /**
  * Things a public tape must never carry. Keys are caught by field name; a 32-byte value (0x + 64 hex, the shape of
- * a private key) is also refused unless its field names a hash (HASH_FIELD), wherever it sits.
+ * a private key) is also refused unless it sits where argus-mint's wire puts a hash (HASH_AT; HASH_FIELD in text that
+ * isn't JSON).
  */
 const FORBIDDEN = [
   // By field name, so a bio that says "a secret shared" isn't taken for one. A name ending in key (signer_key,
   // signingKey), or pk, keystore or wallet, is a key's too (pack-argus-assay-1076f1e1f3).
   [/"[^"]*(?:private[_-]?key|mnemonic|seed[_-]?phrase|secret|api[_-]?key|bearer|authorization|pinata|jwt|keystore|wallet)[^"]*"\s*:/i, "a key or token field"],
-  [/"(?:[^"]*[_-])?(?:pk|[a-z]*key|[a-z]*Key)"\s*:/, "a key field"],
+  // In any case (pack-argus-assay-a8df66587f): "SIGNER_KEY" and "PK" are a key's as much as "signer_key" and "pk".
+  [/"(?:[^"]*[_-])?(?:pk|[a-z]*key)"\s*:/i, "a key field"],
   [/\bBearer\s+[A-Za-z0-9._~+/-]{8,}/, "a bearer token"],
   [/https?:\/\/[^"\s]*(alchemy|infura|quicknode|ankr|drpc|llamarpc)[^"\s]*/i, "an RPC URL"],
   [/\b(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/, "a LAN address"],
@@ -62,16 +64,60 @@ const FORBIDDEN = [
 /**
  * The fields whose 0x + 64-hex value is a hash or an id derived from one, as argus-mint's wire and the voucher name
  * them. Exact names (pack-argus-assay-c6720306e7): "signing_hash" or "private_key_hash" isn't a hash's field.
+ * Text that isn't JSON (a fragment, a .md) is held to these names; JSON is held to HASH_AT.
  */
 const HASH_FIELD = /^(?:(?:content|template|scene|identity)_?)?hash$|^asset_?id$/i;
+
+/**
+ * Where argus-mint's wire puts a hash (pack-argus-assay-6b46781593): each field with the key of the object holding it
+ * (`templates[]` for an object in the templates list). A hash's name is not enough, since a key written as
+ * `"wallet": {"hash": "0x<key>"}` would pass on it; a 32-byte value anywhere else in a JSON file is refused. A
+ * file's top level is named for the file (templates.json's list is `templates[]`).
+ */
+const HASH_AT = {
+  hash: ["templates[]", "frames[]", "bios[]", "files[]", "ref", "frame", "bio", "identity", "line", "links", "project", "scene"],
+  template_hash: ["request", "provenance"],
+  scene_hash: ["sets[]"],
+  asset_id: ["draft", "provenance", "voucher"],
+  content_hash: ["voucher"],
+  assetId: ["message"],
+  contentHash: ["message"],
+};
+const BYTES32 = /0x[0-9a-fA-F]{64}(?![0-9a-fA-F])/g;
+
+/** Each 32-byte value in `json` that sits where no hash does (HASH_AT), as `"<field>" in <its object's key>`. */
+function strayBytes32(json, root) {
+  const stray = [];
+  const visit = (v, field, parent) => {
+    if (Array.isArray(v)) for (const x of v) visit(x, null, `${field ?? parent}[]`);
+    else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) visit(x, k, field ?? parent);
+    else if (typeof v === "string")
+      for (const m of v.matchAll(BYTES32)) {
+        const at = field && HASH_AT[field]?.includes(parent) && m[0] === v;
+        if (!at) stray.push({ value: m[0], at: field ? `"${field}" in ${parent}` : `a list in ${parent}` });
+      }
+  };
+  visit(json, null, root);
+  return stray;
+}
 
 export function checkPublic(text, where) {
   const problems = [];
   // pack-argus-assay-1076f1e1f3: a private key is 0x + 64 hex, as a hash is, so only a hash's field may hold one.
-  for (const m of text.matchAll(/0x[0-9a-fA-F]{64}(?![0-9a-fA-F])/g)) {
-    const field = /"([^"]+)"\s*:\s*"$/.exec(text.slice(Math.max(0, m.index - 80), m.index))?.[1];
-    if (!field || !HASH_FIELD.test(field)) problems.push(`${where}: a 32-byte value (${m[0].slice(0, 10)}…) under ${field ? `"${field}"` : "no field"}, which isn't a hash's: it may be a key`);
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = undefined;
   }
+  if (json !== undefined && typeof json === "object") {
+    const root = where.split(/[\\/]/).at(-1).replace(/\.json$/, "");
+    for (const s of strayBytes32(json, root)) problems.push(`${where}: a 32-byte value (${s.value.slice(0, 10)}…) at ${s.at}, where argus-mint puts no hash: it may be a key`);
+  } else
+    for (const m of text.matchAll(BYTES32)) {
+      const field = /"([^"]+)"\s*:\s*"$/.exec(text.slice(Math.max(0, m.index - 80), m.index))?.[1];
+      if (!field || !HASH_FIELD.test(field)) problems.push(`${where}: a 32-byte value (${m[0].slice(0, 10)}…) under ${field ? `"${field}"` : "no field"}, which isn't a hash's: it may be a key`);
+    }
   for (const m of text.matchAll(/0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/g)) {
     if (!ADDRESSES[m[0].toLowerCase()]) problems.push(`${where}: address ${m[0]} is not on the allowlist (scripts/make_tape.mjs ADDRESSES)`);
   }

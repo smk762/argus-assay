@@ -216,9 +216,16 @@ export async function ownerEdit(id: string, edit: TextEdit, message: string, sig
 export const frameLayout = (id: string, version: number, texts: Record<string, string>): Promise<FrameLayout> =>
   post(`/frames/${encodeURIComponent(id)}/${version}/layout`, { texts }, false);
 
-/** A font the frame names, by the path the frame gives it. */
+/**
+ * A font the frame names, by the path the frame gives it. encodeURIComponent leaves "." and "..", which the URL
+ * resolves, so a path with an empty, "." or ".." segment is refused rather than sent to another route
+ * (pack-argus-assay-230cd51fa1).
+ */
 export const frameFont = (id: string, version: number, font: string): string => {
-  const fontPath = font.split("/").map(encodeURIComponent).join("/");
+  const segments = font.split("/");
+  if (segments.some((s) => s === "" || s === "." || s === ".."))
+    throw new ApiError(`The frame names a font outside its fonts (${JSON.stringify(font)}).`, 422);
+  const fontPath = segments.map(encodeURIComponent).join("/");
   return staticDemo() ? tapeFile(`${frameTapeDir(id, version)}/fonts/${fontPath}`) : imageUrl(`/frames/${encodeURIComponent(id)}/${version}/fonts/${fontPath}`);
 };
 

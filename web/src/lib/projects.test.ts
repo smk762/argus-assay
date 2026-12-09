@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   currentVerdicts,
+  editorChoices,
   fileLabel,
   filesOf,
   groupFrames,
@@ -162,5 +163,24 @@ describe("withProvenanceKind", () => {
   it("keeps them while the kind is consented, and starts a missing provenance", () => {
     expect(withProvenanceKind(consented, "consented")).toEqual(consented);
     expect(withProvenanceKind(undefined, "synthetic")).toEqual({ kind: "synthetic", source: "" });
+  });
+});
+
+// pack-argus-assay-2525306a9e: an editor doesn't open on an empty background list while the backgrounds load or fail.
+describe("editorChoices", () => {
+  const lists = { data: { frames: [], templates: [] }, error: null };
+  const sets = [{ scene: "lamp-room" }];
+  it("is null until the backgrounds have loaded, and while they can't be read", () => {
+    expect(editorChoices(lists, { data: null, error: null })).toEqual({ data: null, error: null });
+    expect(editorChoices(lists, { data: null, error: "HTTP 500" })).toEqual({ data: null, error: "The editors need the project's backgrounds: HTTP 500" });
+    // A reload that failed keeps the old list, which isn't to be saved from either.
+    expect(editorChoices(lists, { data: { sets }, error: "HTTP 500" }).data).toBeNull();
+  });
+  it("holds both lists once both have loaded", () => {
+    expect(editorChoices(lists, { data: { sets }, error: null })).toEqual({ data: { frames: [], templates: [], backgrounds: sets }, error: null });
+    expect(editorChoices({ data: null, error: "HTTP 502" }, { data: { sets }, error: null })).toEqual({
+      data: null,
+      error: "The editors need the frames and templates: HTTP 502",
+    });
   });
 });

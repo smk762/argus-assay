@@ -32,6 +32,30 @@ function exportsOf(text: string): Map<string, string> {
   return out;
 }
 
+/** Each top-level function or const in a module, exported or not, by name, with its text up to the next one. */
+function functionsOf(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const decl = /^(?:export )?(?:async )?(?:function|const|let) (\w+)/gm;
+  const starts = [...text.matchAll(decl)];
+  const ends = [...text.matchAll(/^(?:export |function |async function |const |let |type |interface |class )/gm)].map((m) => m.index);
+  for (const m of starts) {
+    const end = ends.find((i) => i > m.index) ?? text.length;
+    out.set(m[1], text.slice(m.index, end));
+  }
+  return out;
+}
+
+/**
+ * Each request a module makes for itself (pack-argus-assay-c816cd20aa): a fetch, Request, XMLHttpRequest or beacon,
+ * and any `method` that isn't a literal GET or a JSON-RPC name (`namespace_method`, as a wallet's). Fails closed: a method
+ * from a variable or shorthand counts.
+ */
+function ownRequests(text: string): string[] {
+  const calls = [...text.matchAll(/\bfetch\s*\(|\bnew\s+Request\s*\(|\bXMLHttpRequest\b|\bsendBeacon\s*\(/g)].map((m) => m[0]);
+  const methods = [...text.matchAll(/\bmethod\s*(?::\s*(?!"GET"|"[a-z]+_\w+"|string\b)\S+|(?=[,}]))/g)].map((m) => m[0]);
+  return [...calls, ...methods];
+}
+
 /**
  * Where the bracket opened at `text[open]` closes, skipping quoted strings: the end index, or -1. Enough of a scanner
  * for these checks to read a whole JSX attribute value or call argument, arrows and nested braces included.
@@ -133,11 +157,33 @@ describe("every write is gated on /health before it reaches the wire (rule 2)", 
     }
   });
 
+  // pack-argus-assay-c816cd20aa: fail closed. Any request a module makes itself is refused, however it builds the URL or
+  // the method, so a write can't go round requireCapability by not looking like one.
   it("leaves no request to argus-mint outside api.ts", () => {
-    for (const file of sources.filter((f) => f !== "lib/api.ts")) {
-      expect(read(file), `${file} sends a write itself`).not.toMatch(/method:\s*"(?:POST|PUT|PATCH|DELETE)"/);
-      expect(read(file), `${file} calls fetch itself`).not.toMatch(/\bfetch\(\s*`\$\{mintUrl\(\)/);
-    }
+    for (const file of sources.filter((f) => f !== "lib/api.ts")) expect(ownRequests(read(file)), file).toEqual([]);
+    for (const bad of [
+      'await fetch(`${mintUrl()}/drafts`, { method: "POST" })',
+      "fetch(url, { method })",
+      'fetch(mintUrl() + path, { method: "POST", body })',
+      "const r = new Request(url, init)",
+      "navigator.sendBeacon(url, body)",
+      "const x = new XMLHttpRequest()",
+      "send({ method: verb, body })",
+      'request({ method: "PUT" })',
+      'request({ method: "post" })',
+    ])
+      expect(ownRequests(bad), bad).not.toEqual([]);
+    // An EIP-1193 wallet call (lib/wallet.ts) names a JSON-RPC method, not an HTTP one.
+    for (const good of ['eth.request({ method: "personal_sign", params })', "request(args: { method: string; params?: unknown[] })", 'fetch.name'])
+      expect(ownRequests(good), good).toEqual([]);
+  });
+
+  it("sends from api.ts only through its known request helpers, with a literal method", () => {
+    // The functions that call fetch themselves: the tape, GET, POST and the frame preview. A new one (a
+    // `request(method, ...)` helper, say) fails here until its writes are found by the checks above.
+    const fetching = [...functionsOf(api)].filter(([, body]) => /\bfetch\(/.test(body)).map(([name]) => name);
+    expect(fetching.sort()).toEqual(["demoMint", "getJson", "post", "previewFrame"]);
+    for (const m of api.matchAll(/\bmethod\s*[:,}]\s*(.{0,12})/g)) expect(m[0], "a method that isn't a literal").toMatch(/^method:\s*"(?:GET|POST)"/);
   });
 });
 
@@ -284,13 +330,30 @@ function spoilerUses(text: string): string[] {
   return bad;
 }
 
+/**
+ * Each field with "spoil" in its name that a module reads, other than the wire's spoiler_rules: by a dot, by a quoted
+ * key in brackets, or as a key in a destructuring or object (`{ x: y }`, `{ x }`, `{ x = 1 }`). spoilerText is the
+ * function that shows a hold, imported by name.
+ */
+function spoilerFields(text: string): string[] {
+  const ALLOWED = new Set(["spoiler_rules", "spoilerText"]);
+  const found = [
+    ...text.matchAll(/\.\s*(\w*spoil\w*)/gi),
+    ...text.matchAll(/\[\s*["'`](\w*spoil\w*)["'`]\s*\]/gi),
+    ...text.matchAll(/[{,]\s*(?:\.\.\.\s*)?(\w*spoil\w*)\s*(?=[:,}=])/gi),
+  ].map((m) => m[1]);
+  return found.filter((name) => !ALLOWED.has(name));
+}
+
 describe("spoiler terms never appear: a hold is a rule number (projects)", () => {
   it("reads nothing about spoilers but argus-mint's rule numbers", () => {
-    for (const file of sources) {
-      const text = read(file);
-      // Property names only: prose may say "the spoiler list". The wire's one spoiler field is spoiler_rules.
-      for (const m of text.matchAll(/\.\s*(\w*spoil\w*)/gi)) expect(m[1], `${file}: .${m[1]}`).toBe("spoiler_rules");
-    }
+    // Property names only: prose may say "the spoiler list". The wire's one spoiler field is spoiler_rules.
+    for (const file of sources) expect(spoilerFields(read(file)), file).toEqual([]);
+    // pack-argus-assay-137d24f418: a field read without a dot is a read too.
+    for (const bad of ["d.spoiler_terms", 'd["spoiler_terms"]', "d['spoilers']", "const { spoiler_terms: s } = d", "const { spoilers } = d", "({ spoiler_list = [] }) => 1", "{ ...rest, spoiler_terms }"])
+      expect(spoilerFields(bad), bad).not.toEqual([]);
+    for (const good of ["d.spoiler_rules", 'd["spoiler_rules"]', "const { spoiler_rules: held } = d", 'import { spoilerText } from "./projects"', '"the spoiler list"', "// the spoiler list, not a field"])
+      expect(spoilerFields(good), good).toEqual([]);
   });
 
   it("shows each hold through spoilerText, which says the number and nothing else", () => {

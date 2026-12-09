@@ -47,7 +47,7 @@ afterAll(() => {
 async function ask(method: "GET" | "POST", path: string, body?: unknown, at = base) {
   const r = await fetch(`${at}${path}`, {
     method,
-    headers: { "Content-Type": "application/json", Authorization: "Bearer test" },
+    headers: { "Content-Type": "application/json", Authorization: "Bearer test", Origin: "http://localhost:3108" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   return { status: r.status, body: r.headers.get("content-type")?.includes("json") ? await r.json() : null };
@@ -72,6 +72,21 @@ describe("the mock argus-mint", () => {
       (await fetch(`${base}/health`, { method: "OPTIONS", headers: { Origin: origin } })).headers.get("access-control-allow-origin");
     expect(await from("http://localhost:3108")).toBe("http://localhost:3108");
     expect(await from("https://evil.example")).toBeNull();
+  });
+
+  // pack-argus-assay-20f68c6730: CORS hides only the answer, so a write from another page must be refused, not run.
+  it("takes a write only from assay's origin, and only as JSON", async () => {
+    const pending = ((await ask("GET", "/drafts?status=pending&limit=100")).body as DraftList).items[0]!;
+    const review = JSON.stringify({ role: "moderator", approve: false, by: "csrf", note: "" });
+    const write = (headers: Record<string, string>) => fetch(`${base}/drafts/${pending.id}/review`, { method: "POST", headers, body: review });
+    // A form post from another site: text/plain, no preflight.
+    expect((await write({ "Content-Type": "text/plain", Origin: "https://evil.example" })).status).toBe(403);
+    expect((await write({ "Content-Type": "application/json", Origin: "https://evil.example" })).status).toBe(403);
+    expect((await write({ "Content-Type": "application/json" })).status, "no Origin").toBe(403);
+    expect((await write({ "Content-Type": "text/plain", Origin: "http://localhost:3108" })).status, "not JSON").toBe(415);
+    const after = (await ask("GET", `/drafts/${pending.id}`)).body as DraftDetail;
+    expect(after.status).toBe("pending");
+    expect((after.draft.reviews ?? []).filter((r) => r.by === "csrf")).toEqual([]);
   });
 
   it("refuses a sample count argus-mint would, rather than run a job that never finishes", async () => {
@@ -159,6 +174,21 @@ describe("the mock's project files", () => {
     expect(res?.body.detail).toMatch(/holds approved v1; only a draft one can be replaced/);
     const files = (m.get("/projects/example-teasers")?.body as { files: { kind: string; version: number; status: string }[] }).files;
     expect(files.filter((f) => f.kind === "project").map((f) => [f.version, f.status])).toEqual([[approved.version, "approved"]]);
+  });
+
+  // pack-argus-assay-faeccf764e: argus-mint's models forbid extra fields, an inherited name's as much as any.
+  it("refuses a field named like an object's inherited one, rather than dropping or inheriting it", () => {
+    const m = new MockProjects(FIXTURE, frames);
+    const { prompt, ...doc } = scene();
+    for (const body of ['{"__proto__": {"prompt": "Smuggled"}}', '{"constructor": "x"}', '{"toString": "x"}']) {
+      const extra = JSON.parse(body) as Record<string, unknown>;
+      const res = save(m, { ...scene(), ...extra });
+      expect(res?.status, body).toBe(422);
+      expect(res?.body.detail, body).toMatch(/extra fields not permitted: (__proto__|constructor|toString)/);
+    }
+    // A field the doc lacks isn't filled from its prototype either.
+    const smuggled = save(m, Object.assign(JSON.parse(`{"__proto__": {"prompt": ${JSON.stringify(prompt)}}}`), doc));
+    expect(smuggled?.status).toBe(422);
   });
 
   it("knows only its own kinds, not an object's inherited names", () => {

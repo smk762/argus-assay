@@ -65,7 +65,7 @@ const demo = () => new DemoMint(parseTape(buildTape(FIXTURE)));
 async function fromMock(method: "GET" | "POST", path: string, body?: unknown) {
   const r = await fetch(`${base}${path}`, {
     method,
-    headers: { "Content-Type": "application/json", Authorization: "Bearer test" },
+    headers: { "Content-Type": "application/json", Authorization: "Bearer test", Origin: "http://localhost:3108" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   return { status: r.status, body: r.headers.get("content-type")?.includes("json") ? await r.json() : null };

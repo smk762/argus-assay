@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main, dev]
 
+# Read-only unless a job says otherwise: none writes, and suite-rules runs argus-ci's reusable workflow.
+permissions:
+  contents: read
+
 jobs:
   web:
     runs-on: ubuntu-latest

@@ -321,13 +321,17 @@ export class MockProjects {
     if (!ID.test(id) || !Number.isInteger(version) || version < 1) return fail(422, "an id is lower-case letters, digits and hyphens, and a version is 1 or more");
     if (OWN_ID.includes(kind) && id !== pid) return fail(422, `a ${kind} file's id is the project's own (${pid})`);
     if (!isObj(b) || !isObj(b.doc)) return fail(422, "the body is {doc}");
-    const given = REVIEW_KEYS.filter((k) => k in b.doc);
+    const given = REVIEW_KEYS.filter((k) => Object.hasOwn(b.doc, k));
     if (given.length) return fail(422, `a saved file is a draft, checked here: leave out ${given.join(", ")}`);
     for (const [key, want] of [["id", id], ["version", version], ...(kind !== "project" ? [["project", pid]] : [])]) {
-      if (key in b.doc && b.doc[key] !== want) return fail(422, `\`${key}\` is ${repr(b.doc[key])} in the file but ${repr(want)} in the path`);
+      if (Object.hasOwn(b.doc, key) && b.doc[key] !== want) return fail(422, `\`${key}\` is ${repr(b.doc[key])} in the file but ${repr(want)} in the path`);
     }
     const doc = { id, version, status: "draft", ...(kind !== "project" ? { project: pid } : {}) };
-    for (const [k, value] of Object.entries(b.doc)) if (!(k in doc)) doc[k] = value;
+    // pack-argus-assay-faeccf764e: own fields only, each made an own field. `k in doc` was true for an inherited name
+    // (__proto__, constructor, toString), which dropped it unseen; `doc[k] = v` on "__proto__" would set the prototype.
+    // Either way invalid()'s Object.keys never saw it, where argus-mint's models refuse it as an extra field.
+    for (const [k, value] of Object.entries(b.doc))
+      if (!Object.hasOwn(doc, k)) Object.defineProperty(doc, k, { value, enumerable: true, writable: true, configurable: true });
     for (const [k, def] of Object.entries(FIELDS[kind])) if (doc[k] === undefined && def !== undefined) doc[k] = structuredClone(def);
     const problem = invalid(kind, doc);
     if (problem) return fail(422, `${kind} ${id} v${version}: ${problem}`);

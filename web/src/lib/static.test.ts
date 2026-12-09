@@ -67,6 +67,25 @@ describe("the tape", () => {
     for (const name of ["template_hash", "scene_hash", "identity_hash", "content_hash", "assetId"]) expect(checkPublic(`"${name}": "0x${"ab".repeat(32)}"`, "x"), name).toEqual([]);
     for (const name of ["signing_hash", "keyHash", "private_key_hash", "hashed_secret_value"]) expect(checkPublic(`"${name}": "0x${"ab".repeat(32)}"`, "x").join(), name).toMatch(/may be a key/);
     for (const name of ["signer_key", "signingKey", "pk", "keystore", "wallet_json"]) expect(checkPublic(`"${name}": "x"`, "x")[0], name).toMatch(/key/);
+    // pack-argus-assay-a8df66587f: a key's name in capitals is still a key's.
+    for (const name of ["SIGNER_KEY", "PK", "SigningKEY", "Api_Key_Value", "PRIVATEKEY"]) expect(checkPublic(`"${name}": "x"`, "x")[0], name).toMatch(/key/);
+  });
+
+  // pack-argus-assay-6b46781593: in JSON a hash's name is not enough; it must sit where argus-mint's wire puts a hash.
+  it("refuses a 32-byte value under a hash's name where argus-mint puts no hash", () => {
+    const k = `0x${"ab".repeat(32)}`;
+    const json = (v: unknown) => JSON.stringify(v);
+    // Where the wire puts them: a catalogue file's hash, a draft's references, the voucher and its typed data.
+    expect(checkPublic(json([{ hash: k }]), "templates.json")).toEqual([]);
+    expect(checkPublic(json({ templates: [{ hash: k }], drafts: [{ draft: { asset_id: k, request: { template_hash: k }, frame: { hash: k } } }] }), "tape")).toEqual([]);
+    expect(checkPublic(json({ published: { voucher: { asset_id: k, content_hash: k }, typed_data: { message: { assetId: k, contentHash: k } } } }), "drafts/x.json")).toEqual([]);
+    // A key under a hash's name anywhere else.
+    expect(checkPublic(json({ wallet: { hash: k } }), "drafts/x.json").join()).toMatch(/"hash" in wallet.* may be a key/);
+    expect(checkPublic(json({ hash: k }), "health.json").join()).toMatch(/may be a key/);
+    expect(checkPublic(json({ signer: { asset_id: k } }), "tape").join()).toMatch(/may be a key/);
+    expect(checkPublic(json([{ hash: k }]), "keys.json").join()).toMatch(/may be a key/);
+    expect(checkPublic(json({ draft: { hash: `${k} ${k}` } }), "tape").join()).toMatch(/may be a key/);
+    expect(checkPublic(json({ keys: [k] }), "tape").join()).toMatch(/a list in keys.* may be a key/);
   });
 
   it("refuses an image that carries text metadata, and a font name that isn't public", () => {

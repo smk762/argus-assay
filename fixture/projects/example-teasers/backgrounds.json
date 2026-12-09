@@ -5,7 +5,7 @@
       "project": "example-teasers",
       "scene": "lamp-room",
       "scene_version": 1,
-      "scene_hash": "0xe6b33c39824a43235a51e124a41392d49c5c59f1c18a86d2a4f5c9937a2f8766",
+      "scene_hash": "0xed0a0dd74376f8c7a873f8a9161b6383fc7ae3f1aa0cd15d3dc3cb8d217bd82a",
       "wanted": 3,
       "backgrounds": [
         {
@@ -15,7 +15,7 @@
           "request": {
             "template_id": "lamp-room",
             "template_version": 1,
-            "template_hash": "0xe6b33c39824a43235a51e124a41392d49c5c59f1c18a86d2a4f5c9937a2f8766",
+            "template_hash": "0xed0a0dd74376f8c7a873f8a9161b6383fc7ae3f1aa0cd15d3dc3cb8d217bd82a",
             "model": "sdxl/juggernautXL_ragnarokBy/juggernautXL_ragnarokBy.safetensors",
             "loras": [],
             "sampling": {
@@ -49,15 +49,14 @@
           "file": "lamp-room-v1-01.png",
           "sha256": "e5594a06b6054aa4c308cd41914e02167a3f9e7b1d7f868c3c16eb2934f72b8a",
           "made_with": {
-            "argus-mint": "0.3.1.dev18+gfd7685ed7",
-            "darkroom": "0.1.4.dev76+g2977981da"
+            "argus-mint": "0.3.2.dev102+g0ea42b2a2"
           },
-          "created_at": "2026-11-23T03:29:49.506896Z",
+          "created_at": "2026-12-09T07:35:36.963046Z",
           "status": "approved",
           "review": {
             "decision": "approved",
             "by": "maintainer",
-            "at": "2026-11-23T03:31:02.392298Z",
+            "at": "2026-12-09T07:35:43.110763Z",
             "image_sha256": "e5594a06b6054aa4c308cd41914e02167a3f9e7b1d7f868c3c16eb2934f72b8a",
             "note": ""
           }
@@ -69,7 +68,7 @@
           "request": {
             "template_id": "lamp-room",
             "template_version": 1,
-            "template_hash": "0xe6b33c39824a43235a51e124a41392d49c5c59f1c18a86d2a4f5c9937a2f8766",
+            "template_hash": "0xed0a0dd74376f8c7a873f8a9161b6383fc7ae3f1aa0cd15d3dc3cb8d217bd82a",
             "model": "sdxl/juggernautXL_ragnarokBy/juggernautXL_ragnarokBy.safetensors",
             "loras": [],
             "sampling": {
@@ -103,15 +102,14 @@
           "file": "lamp-room-v1-02.png",
           "sha256": "1e42fdf38e781dcf766c0d36251d2d1d6bb108bc569689bc815c2925ec5f03f3",
           "made_with": {
-            "argus-mint": "0.3.1.dev18+gfd7685ed7",
-            "darkroom": "0.1.4.dev76+g2977981da"
+            "argus-mint": "0.3.2.dev102+g0ea42b2a2"
           },
-          "created_at": "2026-11-23T03:30:05.926226Z",
+          "created_at": "2026-12-09T07:35:36.976000Z",
           "status": "approved",
           "review": {
             "decision": "approved",
             "by": "maintainer",
-            "at": "2026-11-23T03:31:02.406386Z",
+            "at": "2026-12-09T07:35:43.126350Z",
             "image_sha256": "1e42fdf38e781dcf766c0d36251d2d1d6bb108bc569689bc815c2925ec5f03f3",
             "note": ""
           }
@@ -123,7 +121,7 @@
           "request": {
             "template_id": "lamp-room",
             "template_version": 1,
-            "template_hash": "0xe6b33c39824a43235a51e124a41392d49c5c59f1c18a86d2a4f5c9937a2f8766",
+            "template_hash": "0xed0a0dd74376f8c7a873f8a9161b6383fc7ae3f1aa0cd15d3dc3cb8d217bd82a",
             "model": "sdxl/juggernautXL_ragnarokBy/juggernautXL_ragnarokBy.safetensors",
             "loras": [],
             "sampling": {
@@ -157,15 +155,14 @@
           "file": "lamp-room-v1-03.png",
           "sha256": "ed65c7fad8cbea9e820e4a19c7077b9e2d277806ada563b053e40a6bdd91bf27",
           "made_with": {
-            "argus-mint": "0.3.1.dev18+gfd7685ed7",
-            "darkroom": "0.1.4.dev76+g2977981da"
+            "argus-mint": "0.3.2.dev102+g0ea42b2a2"
           },
-          "created_at": "2026-11-23T03:30:19.285339Z",
+          "created_at": "2026-12-09T07:35:36.980110Z",
           "status": "rejected",
           "review": {
             "decision": "rejected",
             "by": "maintainer",
-            "at": "2026-11-23T03:31:02.420492Z",
+            "at": "2026-12-09T07:35:43.141116Z",
             "image_sha256": "ed65c7fad8cbea9e820e4a19c7077b9e2d277806ada563b053e40a6bdd91bf27",
             "note": "Rain falls inside the room, down the walls and across the lantern, and the oil lantern trails an electric cord."
           }
@@ -173,10 +170,10 @@
       ],
       "failed": [],
       "job": {
-        "id": "46411a068bc359f8",
+        "id": "3e66ca03d71205fc",
         "status": "done",
-        "created_at": "2026-11-23T03:29:11.462009Z",
-        "finished_at": "2026-11-23T03:30:19.287301Z",
+        "created_at": "2026-12-09T07:35:36.957749Z",
+        "finished_at": "2026-12-09T07:35:36.981137Z",
         "error": null,
         "numbers": [
           1,
@@ -190,7 +187,7 @@
       "project": "example-teasers",
       "scene": "shoreline",
       "scene_version": 1,
-      "scene_hash": "0xd73a4c2f4c4b8b485d6ca414c1efc19033a9683fbd4c482525b5e4b6b3bca87e",
+      "scene_hash": "0x75d573efd82d19dc044108963445845bebb04c4039526f70deb0d4f5f7a12cfe",
       "wanted": 3,
       "backgrounds": [
         {
@@ -200,7 +197,7 @@
           "request": {
             "template_id": "shoreline",
             "template_version": 1,
-            "template_hash": "0xd73a4c2f4c4b8b485d6ca414c1efc19033a9683fbd4c482525b5e4b6b3bca87e",
+            "template_hash": "0x75d573efd82d19dc044108963445845bebb04c4039526f70deb0d4f5f7a12cfe",
             "model": "sdxl/juggernautXL_ragnarokBy/juggernautXL_ragnarokBy.safetensors",
             "loras": [],
             "sampling": {
@@ -234,15 +231,14 @@
           "file": "shoreline-v1-01.png",
           "sha256": "5891f520d430238f07b72d9fe76011d8a54e470cf48c926bbafdfdfc7f8ae67e",
           "made_with": {
-            "argus-mint": "0.3.1.dev18+gfd7685ed7",
-            "darkroom": "0.1.4.dev76+g2977981da"
+            "argus-mint": "0.3.2.dev102+g0ea42b2a2"
           },
-          "created_at": "2026-11-23T03:30:34.381171Z",
+          "created_at": "2026-12-09T07:35:41.065575Z",
           "status": "approved",
           "review": {
             "decision": "approved",
             "by": "maintainer",
-            "at": "2026-11-23T03:31:02.435271Z",
+            "at": "2026-12-09T07:35:43.156136Z",
             "image_sha256": "5891f520d430238f07b72d9fe76011d8a54e470cf48c926bbafdfdfc7f8ae67e",
             "note": ""
           }
@@ -254,7 +250,7 @@
           "request": {
             "template_id": "shoreline",
             "template_version": 1,
-            "template_hash": "0xd73a4c2f4c4b8b485d6ca414c1efc19033a9683fbd4c482525b5e4b6b3bca87e",
+            "template_hash": "0x75d573efd82d19dc044108963445845bebb04c4039526f70deb0d4f5f7a12cfe",
             "model": "sdxl/juggernautXL_ragnarokBy/juggernautXL_ragnarokBy.safetensors",
             "loras": [],
             "sampling": {
@@ -288,15 +284,14 @@
           "file": "shoreline-v1-02.png",
           "sha256": "7d842332309a091ce02da25feaea467562af1911116ccbbd3ebbf008dc057cd6",
           "made_with": {
-            "argus-mint": "0.3.1.dev18+gfd7685ed7",
-            "darkroom": "0.1.4.dev76+g2977981da"
+            "argus-mint": "0.3.2.dev102+g0ea42b2a2"
           },
-          "created_at": "2026-11-23T03:30:50.329088Z",
+          "created_at": "2026-12-09T07:35:41.075506Z",
           "status": "approved",
           "review": {
             "decision": "approved",
             "by": "maintainer",
-            "at": "2026-11-23T03:31:02.449906Z",
+            "at": "2026-12-09T07:35:43.170217Z",
             "image_sha256": "7d842332309a091ce02da25feaea467562af1911116ccbbd3ebbf008dc057cd6",
             "note": ""
           }
@@ -308,7 +303,7 @@
           "request": {
             "template_id": "shoreline",
             "template_version": 1,
-            "template_hash": "0xd73a4c2f4c4b8b485d6ca414c1efc19033a9683fbd4c482525b5e4b6b3bca87e",
+            "template_hash": "0x75d573efd82d19dc044108963445845bebb04c4039526f70deb0d4f5f7a12cfe",
             "model": "sdxl/juggernautXL_ragnarokBy/juggernautXL_ragnarokBy.safetensors",
             "loras": [],
             "sampling": {
@@ -342,15 +337,14 @@
           "file": "shoreline-v1-03.png",
           "sha256": "d63f61fa998f26a530f4fc190af1d3d7aab8e1b6b7c4d3e1a1bd600ad9951369",
           "made_with": {
-            "argus-mint": "0.3.1.dev18+gfd7685ed7",
-            "darkroom": "0.1.4.dev76+g2977981da"
+            "argus-mint": "0.3.2.dev102+g0ea42b2a2"
           },
-          "created_at": "2026-11-23T03:31:02.174588Z",
+          "created_at": "2026-12-09T07:35:41.082943Z",
           "status": "rejected",
           "review": {
             "decision": "rejected",
             "by": "maintainer",
-            "at": "2026-11-23T03:31:02.464269Z",
+            "at": "2026-12-09T07:35:43.183861Z",
             "image_sha256": "d63f61fa998f26a530f4fc190af1d3d7aab8e1b6b7c4d3e1a1bd600ad9951369",
             "note": "A calm sunset over a quiet sea, where the scene asks for a storm."
           }
@@ -358,10 +352,10 @@
       ],
       "failed": [],
       "job": {
-        "id": "5e6725fdfd5548c0",
+        "id": "1c173eaa9dc3caac",
         "status": "done",
-        "created_at": "2026-11-23T03:30:20.013515Z",
-        "finished_at": "2026-11-23T03:31:02.176897Z",
+        "created_at": "2026-12-09T07:35:41.052696Z",
+        "finished_at": "2026-12-09T07:35:41.085100Z",
         "error": null,
         "numbers": [
           1,

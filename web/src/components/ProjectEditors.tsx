@@ -419,6 +419,14 @@ function TeaserRow({
         {ref("scene", "scene", "Scene")}
         <Pick label="Frame" hint={projectFrames.length ? "One of the project's frames." : undefined} value={refValue(t.frame)} options={frameOptions(frames, detail.id, [t.frame], projectFrames)} onChange={(v) => set({ ...t, frame: parseRef(v) as Ref })} />
       </div>
+      <Pick
+        label="Pose"
+        hint="For an embodied figure only: how the body is held. None: the model's own stance."
+        value={t.pose ? refValue(t.pose) : ""}
+        options={fileOptions(detail, "pose")}
+        onChange={(v) => set({ ...t, pose: v ? (parseRef(v) as Ref) : null })}
+        required={false}
+      />
       <AuthoredText label="Alt text" hint="Posts refuse an image without it." value={t.alt ?? ""} onChange={(alt) => set({ ...t, alt })} rows={2} required max={1000} />
       <Pick
         label="Background"

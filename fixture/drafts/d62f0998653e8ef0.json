@@ -1,5 +1,5 @@
 {
-  "id": "fbf959872376b6ad",
+  "id": "d62f0998653e8ef0",
   "status": "approved",
   "awaiting": [],
   "draft": {
@@ -82,19 +82,19 @@
     "style": null,
     "library": null,
     "made_with": {
-      "argus-mint": "0.3.1.dev18+gfd7685ed7"
+      "argus-mint": "0.3.2.dev102+g0ea42b2a2"
     },
     "edits": [],
     "auto_check": null,
     "art_sha256": "ae7b08b359eb3bf591d9df5a59b44182869739b2d550ce0202cc88ac0e8d153f",
     "image_sha256": "5f7f2ad0515491106b105242132dcd4db9d96be192ce52725a86d67c618464ef",
-    "created_at": "2026-11-23T03:11:59.517579Z",
+    "created_at": "2026-12-09T07:34:34.818787Z",
     "reviews": [
       {
         "role": "moderator",
         "decision": "approved",
         "by": "moderator-1",
-        "at": "2026-11-23T03:11:59.525000Z",
+        "at": "2026-12-09T07:34:34.825675Z",
         "image_sha256": "5f7f2ad0515491106b105242132dcd4db9d96be192ce52725a86d67c618464ef",
         "note": ""
       },
@@ -102,7 +102,7 @@
         "role": "owner",
         "decision": "approved",
         "by": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
-        "at": "2026-11-23T03:11:59.547790Z",
+        "at": "2026-12-09T07:34:34.851599Z",
         "image_sha256": "5f7f2ad0515491106b105242132dcd4db9d96be192ce52725a86d67c618464ef",
         "note": ""
       }

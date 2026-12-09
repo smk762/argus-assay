@@ -1,5 +1,5 @@
 {
-  "id": "f4c6708823517e6e",
+  "id": "5257ac959c260fac",
   "status": "pending",
   "awaiting": [
     "moderator",
@@ -24,25 +24,25 @@
       },
       "width": 1152,
       "height": 896,
-      "prompt": "waist-up portrait of one (male:1.4) (in their thirties with clearly adult features:1.3) broad-shouldered starship medic, the only subject in the picture, centered and facing the viewer, clothing and colour scheme ivory white, standing, background: space station, painted fantasy and science-fiction illustration, full bleed, detailed",
+      "prompt": "waist-up portrait of one (female:1.4) (elderly with white hair and a wrinkled face:1.3) heavyset city guard in a plain helmet, the only subject in the picture, centered and facing the viewer, clothing and colour scheme steel grey, keeping watch, background: market, painted fantasy and science-fiction illustration, full bleed, detailed",
       "negative": "text, letters, words, caption, title, label, logo, watermark, signature, border, frame, card frame, trading card, playing card, game ui, icons, badges, numbers, two people, second person, multiple people, crowd, companion, child, teenager, empty scene, landscape, gore, blood, weapon pointed at viewer, cross, crucifix, halo, religious symbol, nudity",
       "variables": {
-        "age": "in their thirties with clearly adult features",
-        "background": "space station",
-        "build": "broad-shouldered",
-        "colour": "ivory white",
-        "gender": "male",
-        "pose": "standing",
-        "role": "starship medic"
+        "age": "elderly with white hair and a wrinkled face",
+        "background": "market",
+        "build": "heavyset",
+        "colour": "steel grey",
+        "gender": "female",
+        "pose": "keeping watch",
+        "role": "city guard in a plain helmet"
       },
-      "seed": 8591,
+      "seed": 8516,
       "init_image": null
     },
     "attempts": [
       {
-        "seed": 8591,
+        "seed": 8516,
         "outcome": "ok",
-        "ref": "4d832349a2c949e1b7e3e9604e7091c3",
+        "ref": "483271539bf74493a37e5e1ba33ed8fd",
         "detail": "",
         "workflow": {
           "name": "sdxl",
@@ -51,10 +51,10 @@
       }
     ],
     "renderer": "darkroom",
-    "asset_id": "0x57b68a39bcf66164e71657a3b7cbaa5dce75a01fe5273a4e80b96bf3fdfa1a75",
+    "asset_id": "0xb3a6900c4b02b623d09f257ee781b7751b778ac7df69d2f5e21138b6e9476d2e",
     "to": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
-    "name": "Ivory Medic",
-    "description": "Ivory stars gleam, Ivory Medic stands, tending station's injured. He hums tunes only he knows. In his hands, bioluminescent gel glows, mimicking moon's soft light.",
+    "name": "Gate Warden",
+    "description": "Market stalls cast long shadows. Gate Warden stands sentinel, steel grey armour glinting. Her gaze, unblinking as a raven's. Every hour, she feeds crumbs to the market's scrawny cats.",
     "external_url": null,
     "consumer": "argus-mint",
     "teaser": null,
@@ -70,31 +70,30 @@
         "hash": "0xfee903b50f7131012c3fef6bb3c89daff4fc67e9ad3a1584fe44693f0774e861",
         "model": "mistral-nemo:12b-instruct-2407-q4_K_M"
       },
-      "text": "Ivory stars gleam, Ivory Medic stands, tending station's injured. He hums tunes only he knows. In his hands, bioluminescent gel glows, mimicking moon's soft light.",
+      "text": "Market stalls cast long shadows. Gate Warden stands sentinel, steel grey armour glinting. Her gaze, unblinking as a raven's. Every hour, she feeds crumbs to the market's scrawny cats.",
       "attempts": [
         {
           "outcome": "ok",
           "detail": "",
-          "text": "Ivory stars gleam, {name} stands, tending station's injured. He hums tunes only he knows. In his hands, bioluminescent gel glows, mimicking moon's soft light."
+          "text": "Market stalls cast long shadows. {name} stands sentinel, steel grey armour glinting. Her gaze, unblinking as a raven's. Every hour, she feeds crumbs to the market's scrawny cats."
         }
       ],
       "edited": false
     },
     "texts": {
-      "class": "Medic · Ivory",
-      "stats": "No. 19"
+      "class": "Guard · Steel",
+      "stats": "No. 20"
     },
     "style": null,
     "library": null,
     "made_with": {
-      "argus-mint": "0.3.1.dev18+gfd7685ed7",
-      "darkroom": "0.1.4.dev76+g2977981da"
+      "argus-mint": "0.3.2.dev102+g0ea42b2a2"
     },
     "edits": [],
     "auto_check": null,
-    "art_sha256": "eed49f104252d6e81dc472bf628ac31b550928d6e00e71a4ed68d713c5ea5c1c",
-    "image_sha256": "2badc883dcab7717cd4648486ec353c6fbd4d67984a44aca368ed374dbd32076",
-    "created_at": "2026-11-23T03:26:32.004145Z",
+    "art_sha256": "0cade79ae64a815c4e525162ad4db954aa11f9aaea74a1fc48cd0fe5a4059112",
+    "image_sha256": "7533d5744b99178f67d75c9f4ee4e110bb9f0a70e3a524f04a959aefebad16d3",
+    "created_at": "2026-12-09T07:35:22.649034Z",
     "reviews": []
   },
   "published": null,

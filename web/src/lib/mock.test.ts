@@ -208,6 +208,47 @@ describe("the mock's project files", () => {
     expect(smuggled?.status).toBe(422);
   });
 
+  // wire 1.19: a pose is a project file like the rest, and a teaser names one only for a figure painted in.
+  describe("poses", () => {
+    const pose = (over: Record<string, unknown> = {}) => ({
+      project: "example-teasers",
+      description: "standing, one arm raised",
+      source: "synthetic",
+      width: 512,
+      height: 768,
+      keypoints: Array.from({ length: 133 }, (_, i) => [i, i * 2, 0.9]),
+      ...over,
+    });
+    const savePose = (m: MockProjects, doc: Record<string, unknown>, id = "arm-raised") =>
+      m.post(`/projects/example-teasers/files/pose/${id}/1`, { doc: { ...doc, id, version: 1 } });
+
+    it("saves a pose as a draft with argus-mint's defaults, and refuses a malformed one", () => {
+      const m = new MockProjects(FIXTURE, frames);
+      const saved = savePose(m, pose());
+      expect(saved?.status).toBe(200);
+      expect(saved?.body.file).toMatchObject({ kind: "pose", status: "draft", file: "poses/arm-raised-v1.json" });
+      expect(saved?.body.file.doc).toMatchObject({ strength: 0.8, hands: true, face: true, fit: "skeleton", controlnet: null, source_sha256: null });
+      expect(savePose(m, pose({ keypoints: [[0, 0, 1]] }), "short")?.body.detail).toMatch(/keypoints are 133/);
+      expect(savePose(m, pose({ fit: "stretch" }), "fit")?.body.detail).toMatch(/fit is contain, cover or skeleton/);
+      expect(savePose(m, pose({ description: "" }), "blank")?.status).toBe(422);
+    });
+
+    it("finds a teaser's missing pose, and a pose on a viewpoint teaser", () => {
+      const m = new MockProjects(FIXTURE, frames);
+      const detail = JSON.parse(readFileSync(join(FIXTURE, "projects", "example-teasers.json"), "utf8"));
+      const links = detail.files.filter((f: { kind: string }) => f.kind === "teasers").at(-1).doc;
+      const teasers = Object.fromEntries(
+        Object.entries(links.teasers as Record<string, Record<string, unknown>>).map(([n, t]) => [n, { ...t, pose: { id: "arm-raised", version: 1 } }]),
+      );
+      const doc = { project: "example-teasers", teasers };
+      const res = m.post("/projects/example-teasers/files/teasers/example-teasers/99", { doc });
+      expect(res?.status).toBe(200);
+      const problems: string[] = res?.body.checks.problems;
+      expect(problems.some((p) => p.endsWith("T1: no pose arm-raised v1"))).toBe(true);
+      expect(problems.some((p) => p.endsWith("T2: a pose is for a figure painted into the image, and lamp is a viewpoint"))).toBe(true);
+    });
+  });
+
   it("knows only its own kinds, not an object's inherited names", () => {
     const m = new MockProjects(FIXTURE, frames);
     const before = JSON.stringify(m.get("/projects/example-teasers"));

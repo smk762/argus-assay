@@ -6,14 +6,14 @@
       "id": "example-teasers",
       "version": 1,
       "status": "approved",
-      "hash": "0x1efbaa8b3ee9798477b22ce2fecb25da0d7a087b85382bc6fb2310151de76718",
+      "hash": "0xac63421674db2b5b97e4996fe07ab9ee6d443f7bfd80eff831f8a4341febe95c",
       "file": "project.yaml",
       "doc": {
         "id": "example-teasers",
         "version": 1,
         "status": "approved",
         "approved_by": "maintainer",
-        "approved_at": "2026-11-23",
+        "approved_at": "2026-12-09",
         "guard": [
           {
             "field": "title",
@@ -21,7 +21,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-11-23T03:29:06.264993Z"
+            "checked_at": "2026-12-09T07:35:29.554041Z"
           }
         ],
         "title": "Lantern Coast",
@@ -47,14 +47,14 @@
       "id": "keeper",
       "version": 1,
       "status": "approved",
-      "hash": "0xa418658c78bb4c0b8595a4547ff2e2acc06c01a14414e68e10862331c0f57a0c",
+      "hash": "0x1429d05f33e2e9b9de5c7eee6f3c60f77f102a5f6f73765ab53019b39f0d38ad",
       "file": "identities/keeper-v1.yaml",
       "doc": {
         "id": "keeper",
         "version": 1,
         "status": "approved",
         "approved_by": "maintainer",
-        "approved_at": "2026-11-23",
+        "approved_at": "2026-12-09",
         "guard": [
           {
             "field": "prompt",
@@ -62,7 +62,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-11-23T03:29:06.794122Z"
+            "checked_at": "2026-12-09T07:35:30.053429Z"
           }
         ],
         "project": "example-teasers",
@@ -105,14 +105,14 @@
       "id": "lamp",
       "version": 1,
       "status": "approved",
-      "hash": "0xe8f5732b681a6c4aa7cd5ff9ebc0de86adeaa2c336d505558c351d1cad0a7ff7",
+      "hash": "0xf7726b392d8a0e700dfeca2cd141f661fb95de48a321e36ab1b288a3aa18f783",
       "file": "identities/lamp-v1.yaml",
       "doc": {
         "id": "lamp",
         "version": 1,
         "status": "approved",
         "approved_by": "maintainer",
-        "approved_at": "2026-11-23",
+        "approved_at": "2026-12-09",
         "project": "example-teasers",
         "voice": "lamp",
         "presence": "viewpoint",
@@ -136,14 +136,14 @@
       "id": "lamp-room",
       "version": 1,
       "status": "approved",
-      "hash": "0xe6b33c39824a43235a51e124a41392d49c5c59f1c18a86d2a4f5c9937a2f8766",
+      "hash": "0xed0a0dd74376f8c7a873f8a9161b6383fc7ae3f1aa0cd15d3dc3cb8d217bd82a",
       "file": "scenes/lamp-room-v1.yaml",
       "doc": {
         "id": "lamp-room",
         "version": 1,
         "status": "approved",
         "approved_by": "maintainer",
-        "approved_at": "2026-11-23",
+        "approved_at": "2026-12-09",
         "guard": [
           {
             "field": "prompt",
@@ -151,7 +151,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-11-23T03:29:07.376449Z"
+            "checked_at": "2026-12-09T07:35:30.590223Z"
           }
         ],
         "project": "example-teasers",
@@ -183,14 +183,14 @@
       "id": "shoreline",
       "version": 1,
       "status": "approved",
-      "hash": "0xd73a4c2f4c4b8b485d6ca414c1efc19033a9683fbd4c482525b5e4b6b3bca87e",
+      "hash": "0x75d573efd82d19dc044108963445845bebb04c4039526f70deb0d4f5f7a12cfe",
       "file": "scenes/shoreline-v1.yaml",
       "doc": {
         "id": "shoreline",
         "version": 1,
         "status": "approved",
         "approved_by": "maintainer",
-        "approved_at": "2026-11-23",
+        "approved_at": "2026-12-09",
         "guard": [
           {
             "field": "prompt",
@@ -198,7 +198,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-11-23T03:29:07.937453Z"
+            "checked_at": "2026-12-09T07:35:31.139869Z"
           }
         ],
         "project": "example-teasers",
@@ -225,14 +225,14 @@
       "id": "every-boat",
       "version": 1,
       "status": "approved",
-      "hash": "0x6a80d7d67e1e8b7076b8fa3dcfb5cab54e86727489fb1ea23fbf1111f9e69d1d",
+      "hash": "0x4e9fbc743f6da614aeb9094f7a81e734714d3b78246a5605b9e08b2c6abc7b65",
       "file": "lines/every-boat-v1.yaml",
       "doc": {
         "id": "every-boat",
         "version": 1,
         "status": "approved",
         "approved_by": "maintainer",
-        "approved_at": "2026-11-23",
+        "approved_at": "2026-12-09",
         "guard": [
           {
             "field": "text",
@@ -240,7 +240,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-11-23T03:29:08.480855Z"
+            "checked_at": "2026-12-09T07:35:31.650796Z"
           }
         ],
         "project": "example-teasers",
@@ -255,14 +255,14 @@
       "id": "keep-it-lit",
       "version": 1,
       "status": "approved",
-      "hash": "0x7e8e17e410cc31d10c91e007517d3f550f545aba7b284f939b3c514e17a2b730",
+      "hash": "0x15935092b8bfc9c89b31781c2d9d39d79f46ca24c4622421e5d7d54ca068e36d",
       "file": "lines/keep-it-lit-v1.yaml",
       "doc": {
         "id": "keep-it-lit",
         "version": 1,
         "status": "approved",
         "approved_by": "maintainer",
-        "approved_at": "2026-11-23",
+        "approved_at": "2026-12-09",
         "guard": [
           {
             "field": "text",
@@ -270,7 +270,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-11-23T03:29:09.018038Z"
+            "checked_at": "2026-12-09T07:35:32.205925Z"
           },
           {
             "field": "published",
@@ -278,7 +278,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-11-23T03:29:09.018038Z"
+            "checked_at": "2026-12-09T07:35:32.205925Z"
           }
         ],
         "project": "example-teasers",
@@ -286,6 +286,709 @@
         "text": "Fourty years I've kept it lit, and not once has the sea said thank you.",
         "published": "Forty years I've kept it lit, and not once has the sea said thank you.",
         "source": "scenes/the-long-night.md"
+      }
+    },
+    {
+      "kind": "pose",
+      "id": "hand-raised",
+      "version": 1,
+      "status": "draft",
+      "hash": "0x50ace1a072cdec4f4b59514a31006aa2b6f866d3421b44ca42b4b467e02994bc",
+      "file": "poses/hand-raised-v1.json",
+      "doc": {
+        "id": "hand-raised",
+        "version": 1,
+        "status": "draft",
+        "approved_by": null,
+        "approved_at": null,
+        "guard": [
+          {
+            "field": "description",
+            "sha256": "8fd2477ef860be8b0d49279875b5e168702244f87df37dad80c9432ff9095fc9",
+            "policy": "default",
+            "passed": true,
+            "detail": "",
+            "checked_at": "2026-12-09T07:35:33.212622Z"
+          }
+        ],
+        "project": "example-teasers",
+        "description": "standing, facing the viewer, one hand raised",
+        "source": "synthetic figure drawn in code (argus-puppet's test pose generator): no photo, no person",
+        "source_sha256": null,
+        "width": 512,
+        "height": 768,
+        "keypoints": [
+          [
+            256.0,
+            211.0,
+            0.9
+          ],
+          [
+            265.8,
+            201.2,
+            0.9
+          ],
+          [
+            246.2,
+            201.2,
+            0.9
+          ],
+          [
+            275.6,
+            206.8,
+            0.9
+          ],
+          [
+            236.4,
+            206.8,
+            0.9
+          ],
+          [
+            305.0,
+            260.0,
+            0.9
+          ],
+          [
+            207.0,
+            260.0,
+            0.9
+          ],
+          [
+            343.5,
+            193.32,
+            0.9
+          ],
+          [
+            196.28,
+            336.25,
+            0.9
+          ],
+          [
+            349.6,
+            123.58,
+            0.9
+          ],
+          [
+            190.18,
+            405.98,
+            0.9
+          ],
+          [
+            288.2,
+            400.0,
+            0.9
+          ],
+          [
+            223.8,
+            400.0,
+            0.9
+          ],
+          [
+            296.99,
+            525.69,
+            0.9
+          ],
+          [
+            215.01,
+            525.69,
+            0.9
+          ],
+          [
+            301.14,
+            644.62,
+            0.9
+          ],
+          [
+            210.86,
+            644.62,
+            0.9
+          ],
+          [
+            301.14,
+            654.42,
+            0.9
+          ],
+          [
+            301.14,
+            653.72,
+            0.9
+          ],
+          [
+            301.14,
+            650.92,
+            0.9
+          ],
+          [
+            210.86,
+            654.42,
+            0.9
+          ],
+          [
+            210.86,
+            653.72,
+            0.9
+          ],
+          [
+            210.86,
+            650.92,
+            0.9
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ],
+          [
+            256.0,
+            400.0,
+            0.0
+          ]
+        ],
+        "strength": 0.8,
+        "hands": true,
+        "face": true,
+        "fit": "skeleton",
+        "controlnet": null
       }
     },
     {
@@ -308,7 +1011,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-11-23T03:29:10.109637Z"
+            "checked_at": "2026-12-09T07:35:33.724486Z"
           },
           {
             "field": "T2.alt",
@@ -316,7 +1019,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-11-23T03:29:10.109637Z"
+            "checked_at": "2026-12-09T07:35:33.724486Z"
           }
         ],
         "project": "example-teasers",
@@ -369,14 +1072,14 @@
       "id": "example-teasers",
       "version": 2,
       "status": "approved",
-      "hash": "0x29f112330bccb432708fce6a8ca6d7cbd4d079624590cd05b083fefe40eab351",
+      "hash": "0x90570e9522d1bdbd3a416dc7eebecdeac6494e3cc0d918e3d075563eee64755c",
       "file": "teasers/example-teasers-v2.json",
       "doc": {
         "id": "example-teasers",
         "version": 2,
         "status": "approved",
         "approved_by": "maintainer",
-        "approved_at": "2026-11-23",
+        "approved_at": "2026-12-09",
         "guard": [
           {
             "field": "T1.alt",
@@ -384,7 +1087,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-11-23T03:31:02.485302Z"
+            "checked_at": "2026-12-09T07:35:43.206127Z"
           },
           {
             "field": "T2.alt",
@@ -392,7 +1095,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-11-23T03:31:02.485302Z"
+            "checked_at": "2026-12-09T07:35:43.206127Z"
           }
         ],
         "project": "example-teasers",
@@ -477,6 +1180,11 @@
       },
       {
         "field": "line keep-it-lit v1: published",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "field": "pose hand-raised v1: description",
         "passed": true,
         "detail": ""
       },

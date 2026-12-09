@@ -26,7 +26,8 @@ For the review flow these commands drive, see [drafts.md](drafts.md) and [review
 | [`argus-mint serve`](#argus-mint-serve) | Serve drafts, reviews and publishing over HTTP for argus-studio and argus-assay. |
 | [`argus-mint schema`](#argus-mint-schema) | Write (or --check) the HTTP wire schema that argus-studio and argus-assay pin. |
 | [`argus-mint export`](#argus-mint-export) | Write each approved teaser of PROJECT as T<n>.png (the reviewed bytes) and T<n>.json (its record). |
-| [`argus-mint teasers`](#argus-mint-teasers) | Teaser projects: anchoring posted teasers. |
+| [`argus-mint teasers`](#argus-mint-teasers) | Teaser projects: importing poses, anchoring posted teasers. |
+| [`argus-mint teasers pose`](#argus-mint-teasers-pose) | Write a draft pose file from argus-puppet's keypoints: <project>/poses/<id>-v<version>.json. |
 | [`argus-mint teasers anchor`](#argus-mint-teasers-anchor) | Anchor the image sha256s of PROJECT's posted teasers that no earlier anchor holds (COMMITTER_ROLE). |
 | [`argus-mint library`](#argus-mint-library) | Pre-rendered portraits, for a demo without a GPU. |
 | [`argus-mint library build`](#argus-mint-library-build) | Render COUNT combinations of TEMPLATE on each checkpoint, same variables and seeds on each. |
@@ -65,7 +66,7 @@ argus-mint preflight [OPTIONS] TEMPLATE
 | Argument / option | Required | Default | Env | Help |
 |---|---|---|---|---|
 | `TEMPLATE` | yes |  |  | Template YAML file (any status) |
-| `--darkroom` |  |  | `ARGUS_MINT_DARKROOM_URL` | argus-darkroom base URL, e.g. http://localhost:8106 |
+| `--darkroom` |  |  | `ARGUS_MINT_DARKROOM_URL` | argus-darkroom base URL, e.g. http://localhost:8106 (else the suite-wide $ARGUS_DARKROOM_URL) |
 | `--policy` |  | `default` |  | darkroom enforcing policy (default: the SFW policy) |
 | `--limit` |  | `256` |  | Refuse templates with more combinations than this |
 | `--text`, `--no-text` |  | `--text` |  | Also run the text pre-flight on every combination |
@@ -104,9 +105,9 @@ argus-mint sample [OPTIONS] TEMPLATE
 | `--frame` |  |  |  | Frame YAML to preview (any status) |
 | `--name` |  | `Sample` |  | Name drawn in the frame's name slot |
 | `--bio` |  |  |  | Bio template YAML: a language model writes the card's bio |
-| `--writer` |  |  | `ARGUS_MINT_WRITER_URL` | Bio writer base URL (OpenAI-style POST /chat) |
+| `--writer` |  |  | `ARGUS_MINT_WRITER_URL` | Bio writer: an Ollama base URL (http://host:11434) |
 | `--text` |  |  |  | Display text for a frame slot, slot=text (repeat), e.g. class=Ranger |
-| `--darkroom` |  |  | `ARGUS_MINT_DARKROOM_URL` | argus-darkroom base URL, e.g. http://localhost:8106 |
+| `--darkroom` |  |  | `ARGUS_MINT_DARKROOM_URL` | argus-darkroom base URL, e.g. http://localhost:8106 (else the suite-wide $ARGUS_DARKROOM_URL) |
 | `--policy` |  | `default` |  | darkroom enforcing policy (default: the SFW policy) |
 
 ## argus-mint draft
@@ -138,10 +139,10 @@ argus-mint draft [OPTIONS]
 | `--external-url` |  |  |  |  |
 | `--frame` |  |  |  | Frame YAML to composite on top (must be approved) |
 | `--bio` |  |  |  | Bio template YAML: a language model writes the card's bio |
-| `--writer` |  |  | `ARGUS_MINT_WRITER_URL` | Bio writer base URL (OpenAI-style POST /chat) |
+| `--writer` |  |  | `ARGUS_MINT_WRITER_URL` | Bio writer: an Ollama base URL (http://host:11434) |
 | `--text` |  |  |  | Display text for a frame slot, slot=text (repeat), e.g. class=Ranger |
 | `--image` |  |  |  | Use this image instead of rendering |
-| `--darkroom` |  |  | `ARGUS_MINT_DARKROOM_URL` | argus-darkroom base URL, e.g. http://localhost:8106 |
+| `--darkroom` |  |  | `ARGUS_MINT_DARKROOM_URL` | argus-darkroom base URL, e.g. http://localhost:8106 (else the suite-wide $ARGUS_DARKROOM_URL) |
 | `--policy` |  | `default` |  | darkroom enforcing policy (default: the SFW policy) |
 | `--accept-review`, `--no-accept-review` |  | `--no-accept-review` |  | Accept darkroom 'review' images (default: retry) |
 | `--placeholder` |  |  |  | Placeholder art (for dry runs; publish needs --dry-run) |
@@ -248,7 +249,7 @@ argus-mint anchor [OPTIONS] LEAVES
 
 Serve drafts, reviews and publishing over HTTP for argus-studio and argus-assay.
 
-Configured by ARGUS_MINT_* variables (README: Configuration): DRAFTS_DIR, SAMPLES_DIR, LIBRARY_DIR, TEMPLATES_DIR, FRAMES_DIR, BIOS_DIR, DARKROOM_URL, POLICY, WRITER_URL, WRITER_KEY, IPFS_API, ACCOUNT (+ KEYSTORE_PASSWORD_FILE, KEYSTORE_DIR) or SIGNER_KEY, NETWORK, CARD, CONSUMER, VOUCHER_TTL, MODERATOR_TOKEN, POSTER_TOKEN, SIWE_DOMAIN, SIWE_URI, CORS_ORIGINS, READ_ONLY, AUTO_MODERATE, BLOCKLIST, PROJECTS_DIR, SPOILERS, CONSENT_DIR, BACKGROUNDS_DIR.
+Configured by ARGUS_MINT_* variables (README: Configuration): DRAFTS_DIR, SAMPLES_DIR, LIBRARY_DIR, TEMPLATES_DIR, FRAMES_DIR, BIOS_DIR, DARKROOM_URL, POLICY, WRITER_URL, WRITER_KEY, IPFS_API, ACCOUNT (+ KEYSTORE_PASSWORD_FILE, KEYSTORE_DIR) or SIGNER_KEY, NETWORK, CARD, CONSUMER, VOUCHER_TTL, MODERATOR_TOKEN, POSTER_TOKEN, SIWE_DOMAIN, SIWE_URI, CORS_ORIGINS, READ_ONLY, AUTO_MODERATE, BLOCKLIST, PROJECTS_DIR, SPOILERS, CONSENT_DIR, BACKGROUNDS_DIR, LENS_TOKEN (else LENS_API_TOKEN). The URLs of other Argus services (DARKROOM, CURATOR, LENS, FORGE, PROOF) fall back to the suite-wide ARGUS_<PEER>_URL, from the environment or the suite file.
 
 ```
 argus-mint serve [OPTIONS]
@@ -293,9 +294,29 @@ argus-mint export [OPTIONS] PROJECT
 
 ## argus-mint teasers
 
-Teaser projects: anchoring posted teasers.
+Teaser projects: importing poses, anchoring posted teasers.
 
-Subcommands: `anchor`.
+Subcommands: `pose`, `anchor`.
+
+## argus-mint teasers pose
+
+Write a draft pose file from argus-puppet's keypoints: <project>/poses/<id>-v<version>.json.
+
+It takes one person's 133 keypoints from SOURCE (a library entry, or a pose result's primary person), with their frame and where they came from. The file is a draft: review it like any other project file before a teaser may name it. Nothing is read but SOURCE; no image is.
+
+```
+argus-mint teasers pose [OPTIONS] SOURCE PROJECT_DIR
+```
+
+| Argument / option | Required | Default | Env | Help |
+|---|---|---|---|---|
+| `SOURCE` | yes |  |  | An argus-puppet pose library, or a pose result (.pose.json sidecar) |
+| `PROJECT_DIR` | yes |  |  | The project's directory (holding project.yaml) |
+| `--id` | yes |  |  | The new pose's id (lower-case letters, digits, hyphens) |
+| `--description` | yes |  |  | What the pose is, for the people who review it |
+| `--entry` |  |  |  | With a library: the id of the pose to take |
+| `--version` |  | `1` |  | The pose file's version |
+| `--strength` |  | `0.8` |  | How hard the ControlNet holds the pose |
 
 ## argus-mint teasers anchor
 
@@ -342,7 +363,7 @@ argus-mint library build [OPTIONS] TEMPLATE
 | `--count` |  | `48` |  | Variable combinations per checkpoint |
 | `--seed` |  | `0` |  | Picks the combinations; group n renders with seed*1000+n |
 | `--model` |  |  |  | Checkpoint (repeat); default: all the template allows |
-| `--darkroom` |  |  | `ARGUS_MINT_DARKROOM_URL` | argus-darkroom base URL, e.g. http://localhost:8106 |
+| `--darkroom` |  |  | `ARGUS_MINT_DARKROOM_URL` | argus-darkroom base URL, e.g. http://localhost:8106 (else the suite-wide $ARGUS_DARKROOM_URL) |
 | `--policy` |  | `default` |  | darkroom enforcing policy (default: the SFW policy) |
 
 ## argus-mint library list

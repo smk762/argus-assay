@@ -30,6 +30,7 @@ import {
   storedVerdicts,
   teaserOrder,
   VERDICT,
+  WRITTEN_ELSEWHERE,
   type ProjectKind,
 } from "@/lib/projects";
 import { readReviewer, saveReviewer } from "@/lib/reviewer";
@@ -249,6 +250,27 @@ function DocBody({ file, detail }: { file: ProjectFile; detail: ProjectDetail })
       </>
     );
   }
+  if (file.kind === "pose") {
+    const d = docOf(file as ProjectFile & { kind: "pose" });
+    return (
+      <>
+        <Text label="Description" value={d.description} />
+        <dl>
+          <Kv label="Source">{d.source}</Kv>
+          <Kv label="Source image">{d.source_sha256 ? <Hash value={d.source_sha256} /> : "not recorded"}</Kv>
+          <Kv label="Keypoints">
+            {d.keypoints?.length ?? 0}, in a {d.width}x{d.height} frame
+          </Kv>
+          <Kv label="Fitted to the figure's area">{d.fit ?? "skeleton"}</Kv>
+          <Kv label="Hands, face">
+            {d.hands === false ? "no hands" : "hands"}, {d.face === false ? "no face" : "face"}
+          </Kv>
+          <Kv label="ControlNet strength">{d.strength ?? 0.8}</Kv>
+          <Kv label="ControlNet">{d.controlnet ?? "darkroom's default"}</Kv>
+        </dl>
+      </>
+    );
+  }
   const d = docOf(file as ProjectFile & { kind: "teasers" });
   const line = (id: string, version: number) => filesOf(detail, "line").find((f) => f.id === id && f.version === version);
   const order = teaserOrder(d.teasers ?? {});
@@ -268,6 +290,7 @@ function DocBody({ file, detail }: { file: ProjectFile; detail: ProjectDetail })
               <Kv label="Identity">{refText(t.identity)}</Kv>
               <Kv label="Scene">{refText(t.scene)}</Kv>
               <Kv label="Frame">{refText(t.frame)}</Kv>
+              <Kv label="Pose">{t.pose ? refText(t.pose) : "none: the model's own stance"}</Kv>
               <Kv label="Background">{t.background ? <a href={`#bg-${t.background}`} className="underline decoration-base-600 underline-offset-2">{t.background}</a> : "not chosen yet"}</Kv>
             </dl>
             <Text label="Alt text" value={t.alt} />
@@ -372,7 +395,9 @@ function FileCard({
       </details>
       <div className="flex flex-wrap items-start gap-3 border-t border-base-600/40 pt-3">
         <Decision projectId={projectId} file={file} off={off} onDone={reload} />
-        {!editing ? (
+        {WRITTEN_ELSEWHERE[file.kind] ? (
+          <p className="text-small text-text-muted">{WRITTEN_ELSEWHERE[file.kind]}</p>
+        ) : !editing ? (
           <Button small disabled={Boolean(off) || !choices} onClick={() => setEditing(true)} title={off ?? undefined}>
             {file.status === "draft" ? "Edit" : "Edit as a new version"}
           </Button>
@@ -418,8 +443,8 @@ function KindSection({
 }) {
   const [adding, setAdding] = useState(false);
   const files = filesOf(detail, kind);
-  // One project.yaml: the project file is edited, never added beside.
-  const canAdd = kind !== "project";
+  // One project.yaml: the project file is edited, never added beside. A pose isn't written here (WRITTEN_ELSEWHERE).
+  const canAdd = kind !== "project" && !WRITTEN_ELSEWHERE[kind];
   return (
     <section id={`kind-${kind}`} aria-labelledby={`kind-${kind}-title`} className="scroll-mt-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -446,6 +471,7 @@ function KindSection({
           onCancel={() => setAdding(false)}
         />
       ) : null}
+      {WRITTEN_ELSEWHERE[kind] && files.length === 0 ? <p className="text-small text-text-muted">{WRITTEN_ELSEWHERE[kind]}</p> : null}
       {files.length === 0 ? <p className="text-small text-text-muted">None yet.</p> : null}
       {files.map((f) => (
         <FileCard key={fileKey(f)} projectId={projectId} file={f} detail={detail} choices={choices} off={off} reload={reload} />

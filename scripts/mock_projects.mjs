@@ -25,8 +25,11 @@ const KINDS = {
   identity: { subdir: "identities", ext: "yaml" },
   scene: { subdir: "scenes", ext: "yaml" },
   line: { subdir: "lines", ext: "yaml" },
+  pose: { subdir: "poses", ext: "json" },
   teasers: { subdir: "teasers", ext: "json" },
 };
+/** A pose's keypoints: COCO-WholeBody, as argus-puppet reports one person (argus-mint POSE_KEYPOINTS). */
+const POSE_KEYPOINTS = 133;
 const ORDER = Object.keys(KINDS);
 const OWN_ID = ["project", "teasers"];
 
@@ -42,6 +45,10 @@ const FIELDS = {
     backgrounds: 3, character_area: null, max_attempts: 4,
   },
   line: { project: undefined, voice: undefined, text: undefined, published: null, source: undefined },
+  pose: {
+    project: undefined, description: undefined, source: undefined, source_sha256: null, width: undefined, height: undefined,
+    keypoints: undefined, strength: 0.8, hands: true, face: true, fit: "skeleton", controlnet: null,
+  },
   teasers: { project: undefined, teasers: {} },
 };
 
@@ -115,6 +122,18 @@ function invalid(kind, d) {
     if (d.published !== null && !str(d.published, 1, 600)) return "published is 1 to 600 characters, or null";
     if (!str(d.source, 1, 200)) return "source is 1 to 200 characters";
   }
+  if (kind === "pose") {
+    if (!str(d.description, 1, 200) || !str(d.source, 1, 200)) return "description and source are 1 to 200 characters";
+    if (d.source_sha256 !== null && !HEX64.test(d.source_sha256 ?? "")) return "source_sha256 is 64 lower-case hex, or null";
+    if (!int(d.width, 1, 65535) || !int(d.height, 1, 65535)) return "width and height are 1 to 65535";
+    const point = (p) => Array.isArray(p) && p.length === 3 && p.every((x) => typeof x === "number" && Number.isFinite(x));
+    if (!Array.isArray(d.keypoints) || d.keypoints.length !== POSE_KEYPOINTS || !d.keypoints.every(point))
+      return `keypoints are ${POSE_KEYPOINTS} [x, y, score] triples`;
+    if (typeof d.strength !== "number" || !(d.strength > 0 && d.strength <= 2)) return "strength is above 0 and at most 2";
+    if (typeof d.hands !== "boolean" || typeof d.face !== "boolean") return "hands and face are true or false";
+    if (!["contain", "cover", "skeleton"].includes(d.fit)) return "fit is contain, cover or skeleton";
+    if (d.controlnet !== null && !str(d.controlnet, 1, 200)) return "controlnet is a model name, or null";
+  }
   if (kind === "teasers") {
     if (d.id !== d.project) return `teaser links take their project's id (${d.project}), not '${d.id}'`;
     if (!isObj(d.teasers)) return "teasers is an object";
@@ -124,6 +143,7 @@ function invalid(kind, d) {
       if (!isObj(t) || !["line", "identity", "scene"].every((k) => isRef(t[k])) || !isFrameRef(t.frame)) return "a teaser names its line, identity, scene and frame by {id, version}";
       if (!str(t.alt, 1, 1000)) return "a teaser's alt text is 1 to 1000 characters";
       if (t.background != null && !str(t.background, 1, 64)) return "background is a render's id";
+      if (t.pose != null && !isRef(t.pose)) return "a teaser's pose is {id, version}, or null";
     }
   }
   return null;
@@ -132,7 +152,7 @@ function invalid(kind, d) {
 /** (field, text) for each text SingGuard reads in a file (negative prompts are left out). */
 function guardedTexts(kind, d) {
   if (kind === "teasers") return Object.entries(d.teasers).map(([n, t]) => [`${n}.alt`, t.alt]);
-  const fields = { project: ["title", "attribution"], identity: ["prompt"], scene: ["prompt"], line: ["text", "published"] }[kind];
+  const fields = { project: ["title", "attribution"], identity: ["prompt"], scene: ["prompt"], line: ["text", "published"], pose: ["description"] }[kind];
   return fields.filter((f) => typeof d[f] === "string" && d[f].trim()).map((f) => [f, d[f]]);
 }
 
@@ -225,6 +245,11 @@ export class MockProjects {
       const owner = frameProject(t.frame);
       if (owner !== null && owner !== pid) out.push(`${n}: frame ${t.frame.id} is project ${owner}'s`);
       else if (allowed.size && !allowed.has(refKey(t.frame))) out.push(`${n}: frame ${t.frame.id} v${t.frame.version} isn't one of the project's frames`);
+      // wire 1.19: a pose that exists, and only for a figure painted into the image (argus-mint's teaser_problems).
+      if (t.pose != null) {
+        if (!this.find(pid, "pose", t.pose.id, t.pose.version)) out.push(`${n}: no pose ${t.pose.id} v${t.pose.version}`);
+        if (ident && ident.presence !== "embodied") out.push(`${n}: a pose is for a figure painted into the image, and ${t.identity.id} is a viewpoint`);
+      }
       if (line && ident && line.voice !== ident.voice) out.push(`${n}: the line is in the ${repr(line.voice)} voice but the identity speaks as ${repr(ident.voice)}`);
       if (ident && scene) {
         if (ident.presence === "embodied" && scene.character_area == null)
@@ -375,7 +400,8 @@ export class MockProjects {
         if (wrong.length) return fail(409, `the teaser links have problems: ${wrong.join("; ")}`);
         const unapproved = new Set();
         for (const t of Object.values(f.doc.teasers)) {
-          for (const k of ["line", "identity", "scene"]) if (this.find(pid, k, t[k].id, t[k].version)?.status !== "approved") unapproved.add(`${k} ${t[k].id} v${t[k].version}`);
+          for (const k of ["line", "identity", "scene", ...(t.pose != null ? ["pose"] : [])])
+            if (this.find(pid, k, t[k].id, t[k].version)?.status !== "approved") unapproved.add(`${k} ${t[k].id} v${t[k].version}`);
         }
         if (unapproved.size) return fail(409, `teasers link files that aren't approved: ${[...unapproved].sort().join(", ")}`);
       }

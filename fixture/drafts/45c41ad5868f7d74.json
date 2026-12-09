@@ -1,5 +1,5 @@
 {
-  "id": "1617a07ced0ea9e8",
+  "id": "45c41ad5868f7d74",
   "status": "rejected",
   "awaiting": [
     "owner"
@@ -86,19 +86,19 @@
     "style": null,
     "library": null,
     "made_with": {
-      "argus-mint": "0.3.1.dev18+gfd7685ed7"
+      "argus-mint": "0.3.2.dev102+g0ea42b2a2"
     },
     "edits": [],
     "auto_check": null,
     "art_sha256": "7bc737ff99c6221b868cff3a09083dfd89e3854913456d78807ad217b85d9510",
     "image_sha256": "65dd8355b1274b93550dbffc26ff38449f2ae26a553e4b86e791348edbe2f991",
-    "created_at": "2026-11-23T03:12:01.557068Z",
+    "created_at": "2026-12-09T07:34:40.843773Z",
     "reviews": [
       {
         "role": "moderator",
         "decision": "rejected",
         "by": "moderator-1",
-        "at": "2026-11-23T03:21:40.600434Z",
+        "at": "2026-12-09T07:34:40.852737Z",
         "image_sha256": "65dd8355b1274b93550dbffc26ff38449f2ae26a553e4b86e791348edbe2f991",
         "note": "Three grey-haired men where the card has one smith, and no forge, hammer or anvil in sight."
       }

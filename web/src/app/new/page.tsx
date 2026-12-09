@@ -85,7 +85,9 @@ function NewDraftForm() {
         ? "Rendering needs darkroom, which this server doesn't have."
         : source === "library" && !entry
           ? "Pick a portrait from the library."
-          : null;
+          : source === "library" && lib.data && tKey !== libKey
+            ? `Pick the library's template (${lib.data.template.id} v${lib.data.template.version}), or render instead.`
+            : null;
   if (all.error) return <Notice tone="error">{all.error}</Notice>;
   if (!all.data) return <PageLoading title="New draft" />;
   return (

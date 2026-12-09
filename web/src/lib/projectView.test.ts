@@ -13,3 +13,12 @@ describe("the project page's editors", () => {
     expect(page).toMatch(/editorChoices\(lists, backgrounds\)/);
   });
 });
+
+describe("the project page's verdicts", () => {
+  // pack-argus-assay-5d4c987a8a: field, text hash and policy repeat on a re-check, so a row's key also takes its position.
+  it("key each stored verdict uniquely", () => {
+    const key = /<tr key=\{`([^`]*)`\}[^>]*>\s*<td[^>]*>\{v\.field\}/.exec(page)?.[1];
+    expect(key).toBeDefined();
+    expect(key).toMatch(/\$\{i\}/);
+  });
+});

@@ -117,8 +117,9 @@ function Verdicts({ file, checks }: { file: ProjectFile; checks: ProjectChecks }
           </tr>
         </thead>
         <tbody>
-          {stored.map((v) => (
-            <tr key={`${v.field}:${v.sha256}:${v.policy}`} className="border-t border-base-600/40 align-top">
+          {stored.map((v, i) => (
+            // A file may hold two verdicts on one text under one policy (a re-check): the position tells them apart.
+            <tr key={`${i}:${v.field}:${v.sha256}:${v.policy}`} className="border-t border-base-600/40 align-top">
               <td className="py-1 pr-3 font-mono">{v.field}</td>
               <td className="py-1 pr-3">
                 <Verdict passed={v.passed} />

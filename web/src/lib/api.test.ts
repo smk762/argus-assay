@@ -197,3 +197,14 @@ describe("errors", () => {
     expect(await readError(new Response(JSON.stringify({ detail: { error: "all rejected" } }), { status: 422 }))).toBe("all rejected");
   });
 });
+
+// pack-argus-assay-230cd51fa1: a font's path stays under its frame's fonts route.
+describe("frameFont", () => {
+  it("refuses a path that would leave the frame's fonts", async () => {
+    const { frameFont } = await import("./api");
+    for (const font of ["../../../drafts/x/image", "fonts/../../layout", "./A.ttf", "fonts//A.ttf", "/A.ttf", "A.ttf/", ".."])
+      expect(() => frameFont("card-green", 1, font), font).toThrow(/outside its fonts/);
+    expect(frameFont("card-green", 1, "fonts/A B.ttf")).toMatch(/\/frames\/card-green\/1\/fonts\/fonts\/A%20B\.ttf$/);
+    expect(frameFont("card-green", 1, "..A.ttf")).toMatch(/\/fonts\/\.\.A\.ttf$/);
+  });
+});

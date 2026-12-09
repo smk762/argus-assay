@@ -140,6 +140,23 @@ describe("the mock's project files", () => {
     expect(c?.body.file.hash).toBe(a?.body.file.hash);
   });
 
+  it("hashes an approved file as approved, as argus-mint does", () => {
+    const m = new MockProjects(FIXTURE, frames);
+    const recorded = JSON.parse(readFileSync(join(FIXTURE, "projects", "example-teasers.json"), "utf8")).files.find(
+      (f: { kind: string }) => f.kind === "scene",
+    ).doc;
+    const saved = save(m, scene());
+    expect(saved?.status).toBe(200);
+    // The mock has no darkroom: give the draft the recorded verdicts on the same prompt, as a check would.
+    m.find("example-teasers", "scene", recorded.id, 99).doc.guard = recorded.guard;
+    const approved = m.post(`/projects/example-teasers/files/scene/${recorded.id}/99/review`, { decision: "approve", by: "moderator" });
+    expect(approved?.status, approved?.body.detail).toBe(200);
+    expect(approved?.body.doc.approved_by).toBe("moderator");
+    expect(approved?.body.hash).not.toBe(saved?.body.file.hash);
+    const listed = (m.get("/projects/example-teasers")?.body as { files: { id: string; version: number; hash: string }[] }).files;
+    expect(listed.find((f) => f.id === recorded.id && f.version === 99)?.hash).toBe(approved?.body.hash);
+  });
+
   // pack-argus-assay-796177235b: as argus-mint's problems() and teaser_problems(), a project's identity and teaser
   // frames are global or its own, never another project's.
   it("refuses another project's frame on an identity or a teaser", () => {

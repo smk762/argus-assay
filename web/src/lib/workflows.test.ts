@@ -19,4 +19,13 @@ describe("workflows", () => {
       expect(loose, file).toEqual([]);
     }
   });
+
+  // pack-argus-assay-024633687e: the token's scope is written down, not the repository's default (read/write on push).
+  it("set the token's permissions at the top, contents read unless a job needs more", () => {
+    for (const file of workflows) {
+      const text = readFileSync(join(dir, file), "utf8");
+      expect(text, `${file} has no top-level permissions`).toMatch(/^permissions:\s*\n(?:\s+\S.*\n)*?\s+contents:\s*read\b/m);
+      expect(text, `${file} grants write-all`).not.toMatch(/^\s*permissions:\s*write-all/m);
+    }
+  });
 });

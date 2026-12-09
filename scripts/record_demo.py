@@ -644,8 +644,11 @@ def author_project(c: TestClient, src: Path, by: str, projects_dir: Path) -> Non
         for f in sorted((src / "frames").glob("*.yaml")):
             approved(f, dst / f.name, by)
     files = [("project", src / "project.yaml")]
-    for kind, sub in (("identity", "identities"), ("scene", "scenes"), ("line", "lines"), ("teasers", "teasers")):
-        files += [(kind, f) for f in sorted((src / sub).iterdir()) if f.suffix in (".yaml", ".json")]
+    # A pose (wire 1.19) is saved as a draft like the rest; no teaser of the example names one, so nothing renders in it.
+    kinds = (("identity", "identities"), ("scene", "scenes"), ("line", "lines"), ("pose", "poses"), ("teasers", "teasers"))
+    for kind, sub in kinds:
+        if (src / sub).is_dir():
+            files += [(kind, f) for f in sorted((src / sub).iterdir()) if f.suffix in (".yaml", ".json")]
     print(f"project {PROJECT}: {len(files)} files", file=sys.stderr)
     for kind, f in files:
         doc = json.loads(f.read_text()) if f.suffix == ".json" else yaml.safe_load(f.read_text())

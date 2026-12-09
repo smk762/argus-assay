@@ -17,8 +17,17 @@ export const PROJECT_KINDS: readonly { kind: ProjectKind; title: string; one: st
   { kind: "identity", title: "Identities", one: "identity" },
   { kind: "scene", title: "Scenes", one: "scene" },
   { kind: "line", title: "Lines", one: "line" },
+  { kind: "pose", title: "Poses", one: "pose" },
   { kind: "teasers", title: "Teaser links", one: "teaser links" },
 ];
+
+/**
+ * Kinds assay's editors don't write, with where they come from. A pose is one person's 133 keypoints from argus-puppet,
+ * written by `argus-mint teasers pose` (wire 1.19, docs/mint/docs/projects.md "Poses"): reviewed here, never typed.
+ */
+export const WRITTEN_ELSEWHERE: Partial<Record<ProjectKind, string>> = {
+  pose: "A pose is written by argus-mint teasers pose, from argus-puppet's keypoints; it is reviewed here.",
+};
 
 /** Kinds whose id is the project's own (one `project.yaml`; `teasers/<project>-v<n>.json`). */
 export const OWN_ID: readonly ProjectKind[] = ["project", "teasers"];
@@ -183,6 +192,24 @@ export interface TeaserLink {
   frame: Ref;
   alt: string;
   background?: string | null;
+  /** The reviewed pose an embodied figure is painted in (wire 1.19); none: the model's own stance. */
+  pose?: Ref | null;
+}
+
+/** `poses/<id>-v<n>.json` (wire 1.19): how one figure's body is held, as keypoints in a `width` x `height` frame. */
+export interface PoseDoc extends Reviewed {
+  project: string;
+  description: string;
+  source: string;
+  source_sha256?: string | null;
+  width: number;
+  height: number;
+  keypoints: [number, number, number][];
+  strength?: number;
+  hands?: boolean;
+  face?: boolean;
+  fit?: "contain" | "cover" | "skeleton";
+  controlnet?: string | null;
 }
 
 export interface TeasersDoc extends Reviewed {
@@ -195,6 +222,7 @@ export interface DocOf {
   identity: IdentityDoc;
   scene: SceneDoc;
   line: LineDoc;
+  pose: PoseDoc;
   teasers: TeasersDoc;
 }
 

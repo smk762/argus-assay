@@ -4,10 +4,16 @@ DOCKER_RUN = docker run --rm -u $$(id -u):$$(id -g) -e HOME=/tmp -v $(CURDIR):/r
 DOCKER_NPM = $(call DOCKER_RUN,-w /repo/web $(1)) npm
 WEB_ENV = -e NEXT_PUBLIC_MINT_URL -e ASSAY_DEV_ORIGINS
 NPM ?= $(if $(HOST_NPM),npm,$(call DOCKER_NPM,$(WEB_ENV)))
-NPM_DEV ?= $(if $(HOST_NPM),npm,$(call DOCKER_NPM,-p $(PORT):$(PORT) $(WEB_ENV)))
+# The dev server is the host's loopback unless DEV_HOST says otherwise (DEV_HOST=0.0.0.0 for the LAN, README).
+# In the container it listens on every interface, so the port published on DEV_HOST reaches it.
+NPM_DEV ?= $(if $(HOST_NPM),npm,$(call DOCKER_NPM,-p $(DEV_HOST):$(PORT):$(PORT) $(WEB_ENV)))
+DEV_LISTEN = $(if $(HOST_NPM),$(DEV_HOST),0.0.0.0)
 NODE ?= $(if $(HOST_NPM),node,$(call DOCKER_RUN,-w /repo -p 127.0.0.1:$(MOCK_PORT):$(MOCK_PORT) -e MOCK_PORT=$(MOCK_PORT) -e MOCK_HOST=0.0.0.0 -e MOCK_ORIGINS -e MOCK_STEP_MS) node)
 PORT ?= 3108
+DEV_HOST ?= 127.0.0.1
 MOCK_PORT ?= 8108
+# The pages the mock takes writes from: assay on PORT (pack-argus-assay-c441300dcb).
+export MOCK_ORIGINS ?= http://localhost:$(PORT),http://127.0.0.1:$(PORT)
 MINT ?= ../argus-mint
 
 .PHONY: help install dev mock fixture wire docs-pull build test lint check clean tape pages shared-check sample-fixture record-dry record
@@ -18,8 +24,8 @@ help:  ## Show this help
 install:  ## Web dependencies
 	cd web && $(NPM) ci
 
-dev:  ## next dev on :$(PORT), calling argus-mint at NEXT_PUBLIC_MINT_URL (default http://localhost:8108)
-	cd web && $(NPM_DEV) run dev -- --hostname 0.0.0.0 --port $(PORT)
+dev:  ## next dev on $(DEV_HOST):$(PORT), calling argus-mint at NEXT_PUBLIC_MINT_URL (default http://localhost:8108)
+	cd web && $(NPM_DEV) run dev -- --hostname $(DEV_LISTEN) --port $(PORT)
 
 mock:  ## Serve the fixture as an argus-mint on :$(MOCK_PORT) (no GPU, darkroom, IPFS or wallet)
 	$(NODE) scripts/mock_mint.mjs

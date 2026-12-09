@@ -93,7 +93,7 @@ Then the page's origin is `https://<LAN_HOST>:3443`: list that in `ARGUS_MINT_CO
 
 Making a draft takes as long as darkroom's render and the bio (half a minute to a few minutes). The `/mint` proxy waits up to 10 minutes for argus-mint, longer than Next's 30-second default.
 
-**`make dev` from another machine.** `next dev` refuses its own assets to any host but localhost. Name the address you open it as in `ASSAY_DEV_ORIGINS` (comma-separated, e.g. `ASSAY_DEV_ORIGINS=<LAN_HOST> make dev`). The production build above doesn't need it.
+**`make dev` from another machine.** `next dev` refuses its own assets to any host but localhost. It listens on loopback unless `DEV_HOST` says otherwise, so set `DEV_HOST=0.0.0.0` too, and name the address you open it as in `ASSAY_DEV_ORIGINS` (comma-separated, e.g. `DEV_HOST=0.0.0.0 ASSAY_DEV_ORIGINS=<LAN_HOST> make dev`). The production build above doesn't need it.
 
 In docker: `docker compose up` (with `COMPOSE_PROFILES=mock` from `.env.example` for the mock).
 

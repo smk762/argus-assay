@@ -335,3 +335,21 @@ export function nextTeaser(teasers: Record<string, unknown>): string {
 /** Teaser numbers in order: T2 before T10. */
 export const teaserOrder = (teasers: Record<string, unknown>): string[] =>
   Object.keys(teasers).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)) || a.localeCompare(b));
+
+/**
+ * What the file editors choose from: the frames and templates, with the project's background sets
+ * (pack-argus-assay-2525306a9e). Null until both have loaded, and while the backgrounds can't be read, so an editor
+ * never opens on an empty background list it would save from. `error` says which list is missing.
+ */
+export function editorChoices<L extends object, S>(
+  lists: { data: L | null; error: string | null },
+  backgrounds: { data: { sets: S[] } | null; error: string | null },
+): { data: (L & { backgrounds: S[] }) | null; error: string | null } {
+  const error = lists.error
+    ? `The editors need the frames and templates: ${lists.error}`
+    : backgrounds.error
+      ? `The editors need the project's backgrounds: ${backgrounds.error}`
+      : null;
+  const data = lists.data && backgrounds.data && !backgrounds.error ? { ...lists.data, backgrounds: backgrounds.data.sets } : null;
+  return { data, error };
+}

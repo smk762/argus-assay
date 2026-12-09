@@ -28,9 +28,10 @@ for (const file of pages) {
   if (!/<html [^>]*data-dh-label="browser"/.test(html)) problems.push(`${file} has no data-dh-label="browser" on <html>`);
   if (!html.includes("· runs in your browser</span>") || html.includes("recorded output")) problems.push(`${file}: the strip doesn't say "runs in your browser"`);
   // argus-mint's imported docs (/docs) name its default address in their text (`--port 8108`,
-  // `localhost`): prose about the server, not a call to one. Those pages still get every other check.
+  // `localhost`): prose about the server, not a call to one. Only that prose is let through: the live build's
+  // /mint proxy is refused on every page, docs included (pack-argus-assay-190a498e9d).
   const docs = relative(out, file).split(sep)[0] === "docs";
-  if (!docs && /:8108|localhost|"\/mint\//.test(html)) problems.push(`${file} references a live argus-mint`);
+  if (/"\/mint\//.test(html) || (!docs && /:8108|localhost/.test(html))) problems.push(`${file} references a live argus-mint`);
 }
 if (!existsSync(join(out, "_headers"))) problems.push("no _headers file");
 // Chunks may still carry the live client's code (config.ts names argus-mint's default URL); what matters

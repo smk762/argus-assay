@@ -17,16 +17,36 @@ const modules = readdirSync(src, { recursive: true, withFileTypes: true })
  * "/projects/" with something other than encodeURIComponent(...) added to it (pack-argus-assay-c96181e887).
  */
 function rawProjectLinks(text: string): string[] {
-  const template = /`\/projects\/\$\{(?!\s*encodeURIComponent\()[^}]*\}/g;
-  const joined = /(["'])\/projects\/\1\s*\+\s*(?!encodeURIComponent\()[^\s;,)]+/g;
+  // `/projects/` anywhere in the string, not only at its start: a base or prefix before it (`${base}/projects/${id}`,
+  // "/api/projects/" + id) builds the same link (pack-argus-assay-0600c7c1bc).
+  const template = /`[^`]*\/projects\/\$\{(?!\s*encodeURIComponent\()[^}]*\}/g;
+  const joined = /(["'`])[^"'`]*\/projects\/\1\s*\+\s*(?!encodeURIComponent\()[^\s;,)]+/g;
   return [...text.matchAll(template), ...text.matchAll(joined)].map((m) => m[0]);
 }
 
 describe("links into a project", () => {
   it("finds an unencoded id however the link is built", () => {
-    for (const bad of ["`/projects/${id}`", "`/projects/${ id }/files`", '"/projects/" + id', "'/projects/' + p.id", '"/projects/"+id'])
+    for (const bad of [
+      "`/projects/${id}`",
+      "`/projects/${ id }/files`",
+      '"/projects/" + id',
+      "'/projects/' + p.id",
+      '"/projects/"+id',
+      // A prefix before it, or a template joined with +.
+      "`${base}/projects/${id}`",
+      "`/api/projects/${id}`",
+      '"/api/projects/" + id',
+      "`/projects/` + id",
+    ])
       expect(rawProjectLinks(`href={${bad}}`), bad).toHaveLength(1);
-    for (const good of ["`/projects/${encodeURIComponent(id)}`", "`/projects/${ encodeURIComponent(id) }`", '"/projects/" + encodeURIComponent(id)', '"/projects"'])
+    for (const good of [
+      "`/projects/${encodeURIComponent(id)}`",
+      "`/projects/${ encodeURIComponent(id) }`",
+      '"/projects/" + encodeURIComponent(id)',
+      '"/projects"',
+      "`${base}/projects/${encodeURIComponent(id)}`",
+      '"/api/projects/" + encodeURIComponent(id)',
+    ])
       expect(rawProjectLinks(`href={${good}}`), good).toEqual([]);
   });
 

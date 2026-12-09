@@ -176,6 +176,21 @@ describe("the mock's project files", () => {
     expect(files.filter((f) => f.kind === "project").map((f) => [f.version, f.status])).toEqual([[approved.version, "approved"]]);
   });
 
+  // pack-argus-assay-faeccf764e: argus-mint's models forbid extra fields, an inherited name's as much as any.
+  it("refuses a field named like an object's inherited one, rather than dropping or inheriting it", () => {
+    const m = new MockProjects(FIXTURE, frames);
+    const { prompt, ...doc } = scene();
+    for (const body of ['{"__proto__": {"prompt": "Smuggled"}}', '{"constructor": "x"}', '{"toString": "x"}']) {
+      const extra = JSON.parse(body) as Record<string, unknown>;
+      const res = save(m, { ...scene(), ...extra });
+      expect(res?.status, body).toBe(422);
+      expect(res?.body.detail, body).toMatch(/extra fields not permitted: (__proto__|constructor|toString)/);
+    }
+    // A field the doc lacks isn't filled from its prototype either.
+    const smuggled = save(m, Object.assign(JSON.parse(`{"__proto__": {"prompt": ${JSON.stringify(prompt)}}}`), doc));
+    expect(smuggled?.status).toBe(422);
+  });
+
   it("knows only its own kinds, not an object's inherited names", () => {
     const m = new MockProjects(FIXTURE, frames);
     const before = JSON.stringify(m.get("/projects/example-teasers"));

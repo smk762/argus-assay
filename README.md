@@ -60,7 +60,8 @@ What this UI needs live, what its mock or recording stands in for, and the no-GP
 ```bash
 make install
 make mock      # a stand-in argus-mint on 127.0.0.1:8108, from the recorded fixture (no GPU, darkroom, IPFS or wallet;
-               # it checks no token, so MOCK_HOST and MOCK_ORIGINS widen it only on purpose)
+               # it checks no token, so MOCK_HOST and MOCK_ORIGINS widen it only on purpose; a write is taken only as
+               # JSON from one of MOCK_ORIGINS, so a script or curl sends -H "Origin: http://localhost:3108")
 make dev       # assay on http://localhost:3108
 ```
 
@@ -75,7 +76,7 @@ cd web && NEXT_PUBLIC_MINT_URL=/mint ASSAY_MINT_PROXY=http://127.0.0.1:8108 npm 
 ASSAY_MINT_PROXY=http://127.0.0.1:8108 npx next start -H 0.0.0.0 -p 3108
 ```
 
-Add assay's LAN origin (e.g. `http://<LAN_HOST>:3108`; the real host/IP is in the local `.env`) to `ARGUS_MINT_CORS_ORIGINS`, and set `ARGUS_MINT_SIWE_DOMAIN` to its host (`<LAN_HOST>:3108`). Some wallets only sign on `localhost` or HTTPS origins.
+Add assay's LAN origin (e.g. `http://<LAN_HOST>:3108`; the real host/IP is in the local `.env`) to `ARGUS_MINT_CORS_ORIGINS` (or to `MOCK_ORIGINS`, against the mock), and set `ARGUS_MINT_SIWE_DOMAIN` to its host (`<LAN_HOST>:3108`). Some wallets only sign on `localhost` or HTTPS origins.
 
 **HTTPS on the LAN, for wallets that want it.** Put a TLS proxy in front of the build above; Caddy's internal CA is enough on a LAN. With assay on `127.0.0.1:3108`:
 

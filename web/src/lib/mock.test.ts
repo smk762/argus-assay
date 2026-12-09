@@ -47,7 +47,7 @@ afterAll(() => {
 async function ask(method: "GET" | "POST", path: string, body?: unknown, at = base) {
   const r = await fetch(`${at}${path}`, {
     method,
-    headers: { "Content-Type": "application/json", Authorization: "Bearer test" },
+    headers: { "Content-Type": "application/json", Authorization: "Bearer test", Origin: "http://localhost:3108" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   return { status: r.status, body: r.headers.get("content-type")?.includes("json") ? await r.json() : null };
@@ -72,6 +72,21 @@ describe("the mock argus-mint", () => {
       (await fetch(`${base}/health`, { method: "OPTIONS", headers: { Origin: origin } })).headers.get("access-control-allow-origin");
     expect(await from("http://localhost:3108")).toBe("http://localhost:3108");
     expect(await from("https://evil.example")).toBeNull();
+  });
+
+  // pack-argus-assay-20f68c6730: CORS hides only the answer, so a write from another page must be refused, not run.
+  it("takes a write only from assay's origin, and only as JSON", async () => {
+    const pending = ((await ask("GET", "/drafts?status=pending&limit=100")).body as DraftList).items[0]!;
+    const review = JSON.stringify({ role: "moderator", approve: false, by: "csrf", note: "" });
+    const write = (headers: Record<string, string>) => fetch(`${base}/drafts/${pending.id}/review`, { method: "POST", headers, body: review });
+    // A form post from another site: text/plain, no preflight.
+    expect((await write({ "Content-Type": "text/plain", Origin: "https://evil.example" })).status).toBe(403);
+    expect((await write({ "Content-Type": "application/json", Origin: "https://evil.example" })).status).toBe(403);
+    expect((await write({ "Content-Type": "application/json" })).status, "no Origin").toBe(403);
+    expect((await write({ "Content-Type": "text/plain", Origin: "http://localhost:3108" })).status, "not JSON").toBe(415);
+    const after = (await ask("GET", `/drafts/${pending.id}`)).body as DraftDetail;
+    expect(after.status).toBe("pending");
+    expect((after.draft.reviews ?? []).filter((r) => r.by === "csrf")).toEqual([]);
   });
 
   it("refuses a sample count argus-mint would, rather than run a job that never finishes", async () => {

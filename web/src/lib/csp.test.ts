@@ -23,6 +23,29 @@ describe("scripts/csp.mjs", () => {
     }
   });
 
+  it("hashes an inline script whose attribute name ends in src", async () => {
+    const { inlineScriptHashes } = await import("../../scripts/csp.mjs");
+    expect(inlineScriptHashes('<script data-src="x">a()</script>')).toHaveLength(1);
+    expect(inlineScriptHashes('<script src="/a.js"></script><script type="module" src = "/b.js"></script>')).toEqual([]);
+  });
+
+  it("refuses a tape URL that a browser resolves to another origin", async () => {
+    const { sameOriginTape } = await import("../../scripts/csp.mjs");
+    for (const url of ["https://evil.example/t", "//evil.example/t", "/\\evil.example/t", "/\t/evil.example/t", "/\n/evil.example/t"])
+      expect(() => sameOriginTape(url), JSON.stringify(url)).toThrow(/must be a path on this site/);
+    expect(sameOriginTape("/data-tape")).toBe("/data-tape");
+    expect(sameOriginTape(undefined)).toBe("/data-tape");
+  });
+
+  it("gives the same page when run again over its own output", async () => {
+    const { withCsp } = await import("../../scripts/csp.mjs");
+    const page = '<html><head><meta charset="utf-8"/><script>boot()</script></head><body></body></html>';
+    const once = withCsp(page, "", "/dh-theme.js");
+    expect(withCsp(once, "", "/dh-theme.js")).toBe(once);
+    const other = page.replace("<head>", '<head><meta http-equiv="Content-Security-Policy" content="default-src *"/>');
+    expect(() => withCsp(other)).toThrow(/already has a CSP/);
+  });
+
   it("does nothing when imported", async () => {
     const mod = await import("../../scripts/csp.mjs");
     expect(typeof mod.withCsp).toBe("function");

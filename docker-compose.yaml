@@ -13,7 +13,9 @@ services:
     environment:
       - PORT=${PORT:-3108}
     ports:
-      - "${PORT:-3108}:${PORT:-3108}"
+      # The host's loopback, as the mock's: against the mock, the page approves and pins with no token. For the LAN,
+      # set WEB_HOST=0.0.0.0 (README), and only on a network you trust while the mock is behind it.
+      - "${WEB_HOST:-127.0.0.1}:${PORT:-3108}:${PORT:-3108}"
     depends_on:
       mock-mint:
         condition: service_started

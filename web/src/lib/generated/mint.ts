@@ -1,4 +1,4 @@
-// Generated from smk762/argus-mint@d86354190c47fdf1cb7e0a4e86f107a5d7429415 schema/mint-wire.schema.json.
+// Generated from smk762/argus-mint@0ea42b2a2712b271c35a747afb3ed624c285d2a3 schema/mint-wire.schema.json.
 // Do not edit: change schema/pins.json and run `npm run wire:pull`.
 
 export interface MintWire {

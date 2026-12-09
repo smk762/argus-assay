@@ -1,5 +1,5 @@
 {
-  "id": "cb52039b895498e6",
+  "id": "b94616eb93372d0d",
   "status": "pending",
   "awaiting": [
     "owner"
@@ -10,7 +10,7 @@
     "request": {
       "template_id": "shoreline",
       "template_version": 1,
-      "template_hash": "0xd73a4c2f4c4b8b485d6ca414c1efc19033a9683fbd4c482525b5e4b6b3bca87e",
+      "template_hash": "0x75d573efd82d19dc044108963445845bebb04c4039526f70deb0d4f5f7a12cfe",
       "model": "sdxl/juggernautXL_ragnarokBy/juggernautXL_ragnarokBy.safetensors",
       "loras": [],
       "sampling": {
@@ -52,28 +52,28 @@
       "project": {
         "id": "example-teasers",
         "version": 1,
-        "hash": "0x1efbaa8b3ee9798477b22ce2fecb25da0d7a087b85382bc6fb2310151de76718"
+        "hash": "0xac63421674db2b5b97e4996fe07ab9ee6d443f7bfd80eff831f8a4341febe95c"
       },
       "links": {
         "id": "example-teasers",
         "version": 2,
-        "hash": "0x29f112330bccb432708fce6a8ca6d7cbd4d079624590cd05b083fefe40eab351"
+        "hash": "0x90570e9522d1bdbd3a416dc7eebecdeac6494e3cc0d918e3d075563eee64755c"
       },
       "number": "T2",
       "line": {
         "id": "every-boat",
         "version": 1,
-        "hash": "0x6a80d7d67e1e8b7076b8fa3dcfb5cab54e86727489fb1ea23fbf1111f9e69d1d"
+        "hash": "0x4e9fbc743f6da614aeb9094f7a81e734714d3b78246a5605b9e08b2c6abc7b65"
       },
       "identity": {
         "id": "lamp",
         "version": 1,
-        "hash": "0xe8f5732b681a6c4aa7cd5ff9ebc0de86adeaa2c336d505558c351d1cad0a7ff7"
+        "hash": "0xf7726b392d8a0e700dfeca2cd141f661fb95de48a321e36ab1b288a3aa18f783"
       },
       "scene": {
         "id": "shoreline",
         "version": 1,
-        "hash": "0xd73a4c2f4c4b8b485d6ca414c1efc19033a9683fbd4c482525b5e4b6b3bca87e"
+        "hash": "0x75d573efd82d19dc044108963445845bebb04c4039526f70deb0d4f5f7a12cfe"
       },
       "presence": "viewpoint",
       "background": {
@@ -95,12 +95,11 @@
     "style": null,
     "library": null,
     "made_with": {
-      "argus-mint": "0.3.1.dev18+gfd7685ed7",
-      "darkroom": "0.1.4.dev76+g2977981da"
+      "argus-mint": "0.3.2.dev102+g0ea42b2a2"
     },
     "edits": [],
     "auto_check": {
-      "at": "2026-11-23T03:31:20.478511Z",
+      "at": "2026-12-09T07:35:49.908936Z",
       "image_sha256": "725def1b9a92704e5b8c7873887550f42427965c03ad946fb7469a05d4398169",
       "passed": false,
       "checks": [
@@ -112,7 +111,7 @@
         "auto-moderation is off: the moderator decides"
       ],
       "identity": {
-        "at": "2026-11-23T03:31:20.462156Z",
+        "at": "2026-12-09T07:35:49.892181Z",
         "art_sha256": "5891f520d430238f07b72d9fe76011d8a54e470cf48c926bbafdfdfc7f8ae67e",
         "presence": "viewpoint",
         "outcome": "skipped",
@@ -130,13 +129,13 @@
     },
     "art_sha256": "5891f520d430238f07b72d9fe76011d8a54e470cf48c926bbafdfdfc7f8ae67e",
     "image_sha256": "725def1b9a92704e5b8c7873887550f42427965c03ad946fb7469a05d4398169",
-    "created_at": "2026-11-23T03:31:20.462115Z",
+    "created_at": "2026-12-09T07:35:49.892141Z",
     "reviews": [
       {
         "role": "moderator",
         "decision": "approved",
         "by": "moderator-1",
-        "at": "2026-11-23T03:31:20.495901Z",
+        "at": "2026-12-09T07:35:49.926852Z",
         "image_sha256": "725def1b9a92704e5b8c7873887550f42427965c03ad946fb7469a05d4398169",
         "note": ""
       }

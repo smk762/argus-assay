@@ -12,9 +12,14 @@ import { describe, expect, it, vi } from "vitest";
 
 const FIXTURE = join(__dirname, "..", "..", "..", "..", "..", "fixture");
 const read = (rel: string) => JSON.parse(readFileSync(join(FIXTURE, rel), "utf8"));
-// Lantern Keeper, then Owl Scholar. A re-record gives every draft a new id.
-const A = "35cd98c1373a1b1e";
-const B = "46e83c2405f63292";
+// Lantern Keeper, then Owl Scholar, by name: a re-record gives every draft a new id.
+const idOf = (name: string): string => {
+  const d = (read("drafts.json") as { items: { id: string; name: string }[] }).items.find((i) => i.name === name);
+  if (!d) throw new Error(`no draft named ${name} in the fixture`);
+  return d.id;
+};
+const A = idOf("Lantern Keeper");
+const B = idOf("Owl Scholar");
 const nav = vi.hoisted(() => ({ id: "" }));
 
 vi.mock("next/navigation", () => ({

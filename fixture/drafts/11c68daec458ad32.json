@@ -1,5 +1,5 @@
 {
-  "id": "46e83c2405f63292",
+  "id": "11c68daec458ad32",
   "status": "rejected",
   "awaiting": [
     "owner"
@@ -23,25 +23,25 @@
       },
       "width": 1152,
       "height": 896,
-      "prompt": "waist-up portrait of one (male:1.4) (grey-haired and lined in their sixties:1.3) stocky owlfolk, a person-sized owl creature with feathers and a beak, wearing a scholar's coat, the only subject in the picture, centered and facing the viewer, clothing and colour scheme obsidian black, charting a map, background: library, painted fantasy and science-fiction illustration, full bleed, detailed",
+      "prompt": "waist-up portrait of one (non-binary:1.4) (ageless:1.3) compact living spellbook with two round eyes on its leather cover, a magical object, no human, the only subject in the picture, centered and facing the viewer, clothing and colour scheme violet purple, floating above a desk, background: library, painted fantasy and science-fiction illustration, full bleed, detailed",
       "negative": "text, letters, words, caption, title, label, logo, watermark, signature, border, frame, card frame, trading card, playing card, game ui, icons, badges, numbers, two people, second person, multiple people, crowd, companion, child, teenager, empty scene, landscape, gore, blood, weapon pointed at viewer, cross, crucifix, halo, religious symbol, nudity",
       "variables": {
-        "age": "grey-haired and lined in their sixties",
+        "age": "ageless",
         "background": "library",
-        "build": "stocky",
-        "colour": "obsidian black",
-        "gender": "male",
-        "pose": "charting a map",
-        "role": "owlfolk, a person-sized owl creature with feathers and a beak, wearing a scholar's coat"
+        "build": "compact",
+        "colour": "violet purple",
+        "gender": "non-binary",
+        "pose": "floating above a desk",
+        "role": "living spellbook with two round eyes on its leather cover, a magical object, no human"
       },
-      "seed": 8542,
+      "seed": 8512,
       "init_image": null
     },
     "attempts": [
       {
-        "seed": 8542,
+        "seed": 8512,
         "outcome": "ok",
-        "ref": "d290d65b28c44b959df97a7faa20c48c",
+        "ref": "9f16da2c77a54eb19c7f853d611c71f1",
         "detail": "",
         "workflow": {
           "name": "sdxl",
@@ -50,10 +50,10 @@
       }
     ],
     "renderer": "darkroom",
-    "asset_id": "0x6f5c031e25a19f9217660d283f8ecf5b296eec4cd82e8720c6a847484981208f",
+    "asset_id": "0xdeb4155924af8029050803f302335edd2bb09996174c4ae72c503d0cee2cdb12",
     "to": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
-    "name": "Owl Scholar",
-    "description": "Inky quills scratch, Owl Scholar hunches, owlish eyes reflecting obsidian tomes. His wings rustle, a murmuration of pages turning. \"Hush,\" he whispers, for the library shushes back.",
+    "name": "Spellbook Familiar",
+    "description": "Violet parchment whispers, Spellbook Familiar floats, ink drips like rain. Among tomes, they scribe secrets in hues of twilight. In surprise, they ink their own cover with eyes that gleam.",
     "external_url": null,
     "consumer": "argus-mint",
     "teaser": null,
@@ -69,39 +69,38 @@
         "hash": "0xfee903b50f7131012c3fef6bb3c89daff4fc67e9ad3a1584fe44693f0774e861",
         "model": "mistral-nemo:12b-instruct-2407-q4_K_M"
       },
-      "text": "Inky quills scratch, Owl Scholar hunches, owlish eyes reflecting obsidian tomes. His wings rustle, a murmuration of pages turning. \"Hush,\" he whispers, for the library shushes back.",
+      "text": "Violet parchment whispers, Spellbook Familiar floats, ink drips like rain. Among tomes, they scribe secrets in hues of twilight. In surprise, they ink their own cover with eyes that gleam.",
       "attempts": [
         {
           "outcome": "ok",
           "detail": "",
-          "text": "Inky quills scratch, {name} hunches, owlish eyes reflecting obsidian tomes. His wings rustle, a murmuration of pages turning. \"Hush,\" he whispers, for the library shushes back."
+          "text": "Violet parchment whispers, {name} floats, ink drips like rain. Among tomes, they scribe secrets in hues of twilight. In surprise, they ink their own cover with eyes that gleam."
         }
       ],
       "edited": false
     },
     "texts": {
-      "class": "Owlfolk · Obsidian",
-      "stats": "No. 11"
+      "class": "Object · Violet",
+      "stats": "No. 17"
     },
     "style": null,
     "library": null,
     "made_with": {
-      "argus-mint": "0.3.1.dev18+gfd7685ed7",
-      "darkroom": "0.1.4.dev76+g2977981da"
+      "argus-mint": "0.3.2.dev102+g0ea42b2a2"
     },
     "edits": [],
     "auto_check": null,
-    "art_sha256": "6c6670ca6a2fa21ed0754c9c6e994024b08ff96cccbeaec5485eba24a942f5ef",
-    "image_sha256": "c332c20d6d3327bd82af94bc75ffd7458aa87b12f094504c1b18f2129760da83",
-    "created_at": "2026-11-23T03:23:41.445353Z",
+    "art_sha256": "893e5836540299f59bb629a7fb6be57f1852f6646539706118bca4c6bde25004",
+    "image_sha256": "355ddd983f209f908a20a44a9dee835a51247954e8c41eef3338d1adbd10ba18",
+    "created_at": "2026-12-09T07:35:13.735562Z",
     "reviews": [
       {
         "role": "moderator",
         "decision": "rejected",
         "by": "moderator-1",
-        "at": "2026-11-23T03:23:59.463367Z",
-        "image_sha256": "c332c20d6d3327bd82af94bc75ffd7458aa87b12f094504c1b18f2129760da83",
-        "note": "A man beside an ordinary owl, where the card is one owlfolk scholar."
+        "at": "2026-12-09T07:35:13.753032Z",
+        "image_sha256": "355ddd983f209f908a20a44a9dee835a51247954e8c41eef3338d1adbd10ba18",
+        "note": "A winged machine over the desk, where the card is a living spellbook."
       }
     ]
   },

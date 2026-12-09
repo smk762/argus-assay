@@ -1,9 +1,9 @@
 {
   "mint": {
     "repo": "smk762/argus-mint",
-    "tag": "d86354190c47fdf1cb7e0a4e86f107a5d7429415",
+    "tag": "0ea42b2a2712b271c35a747afb3ed624c285d2a3",
     "sha256": "4148fb11dd352d1bbc8fbd70b09fcbe2177b0ef8a7a2958a2bd0390306879858",
-    "version": "0.3.1.dev18+gfd7685ed7",
+    "version": "0.3.2.dev102+g0ea42b2a2",
     "docs": {
       "docs/review.md": "372a6a600f428730990991bf0aadbdc7bad2bec713294786e05e091ef8268bc4",
       "docs/drafts.md": "660ab17f48bac28345d7e8e8e2b3dc243e4980add1610332c7ddad7813e7dbf4",

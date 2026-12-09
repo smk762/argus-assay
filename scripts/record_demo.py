@@ -662,14 +662,27 @@ def author_project(c: TestClient, src: Path, by: str, projects_dir: Path) -> Non
         print(f"  approve {kind} {item}: {r.status_code}{'' if r.status_code < 300 else ' ' + r.text}", file=sys.stderr)
 
 
-def cache_key(req: RenderRequest) -> str:
+def cache_key(req: RenderRequest, project: bool = False) -> str:
     """A render's key in --cache: its request, as JSON. argus-mint 0.2.3 added `init_image` (set only for an
     inpainting, whose input image and mask it hashes); left out while unset, so a card's key is the one it had
     before and the cache's renders still count."""
     doc = req.model_dump(mode="json")
     if doc.get("init_image") is None:
         doc.pop("init_image", None)
+    if project:  # see project_render_ids
+        doc.pop("template_hash", None)
     return hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()[:24]
+
+
+def project_render_ids(src: Path) -> set[str]:
+    """The `template_id`s of the example project's renders (a scene's background, a teaser's figure). Their cache
+    key leaves out `template_hash`: that is the scene's or identity's file hash, which covers its approval, and a
+    recording approves those files on the day it runs, so the hash changes every recording day. darkroom never
+    receives it (argus-mint's darkroom.request_body sends the prompt, seed, checkpoint, sampling, size, LoRAs and any
+    input image, mask and pose), so the pixels can't depend on it. A card's template keeps the hash in its key."""
+    return {
+        f.stem.rsplit("-v", 1)[0] for sub in ("scenes", "identities") if (src / sub).is_dir() for f in (src / sub).iterdir()
+    }
 
 
 def owner_approves(c: TestClient, draft_id: str) -> None:
@@ -835,6 +848,8 @@ def main(a: argparse.Namespace) -> None:
         refused: list[str] = []  # darkroom records of renders its image check refused (to purge one by one)
         missing: list[str] = []  # --no-render: renders the cache didn't have
 
+        project_ids = project_render_ids(mint / "projects" / PROJECT)
+
         class Backend:  # renders go to darkroom; argus-mint's text check goes through the fit guard
             def batch(self):
                 # argus-mint asks for darkroom's batch-priority client for background jobs: it must still be this
@@ -844,7 +859,7 @@ def main(a: argparse.Namespace) -> None:
             def generate(self, req, init=None):
                 # --cache: a render already made for this exact request is reused (same record and outcome,
                 # a refusal included), so a re-roll of one card renders that card alone.
-                key = cache_key(req)
+                key = cache_key(req, project=req.template_id in project_ids)
                 hit = a.cache / f"{key}.json" if a.cache and a.real else None
                 if hit and hit.is_file():
                     meta = json.loads(hit.read_text())

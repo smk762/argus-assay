@@ -1,0 +1,108 @@
+{
+  "id": "623b21347a23bd45",
+  "status": "done",
+  "created_at": "2026-12-09T07:35:27.532343Z",
+  "finished_at": "2026-12-09T07:35:29.381980Z",
+  "error": null,
+  "request": {
+    "template": {
+      "id": "demo-portrait",
+      "version": 2
+    },
+    "frame": {
+      "id": "card-green",
+      "version": 1
+    },
+    "bio": {
+      "id": "demo-bio",
+      "version": 1
+    },
+    "model": null,
+    "loras": [],
+    "count": 2,
+    "variables": {
+      "gender": "non-binary"
+    },
+    "seed": 120,
+    "name": "Sample",
+    "texts": {
+      "class": "Sample class",
+      "stats": "No. 0"
+    },
+    "style": null
+  },
+  "items": [
+    {
+      "n": 1,
+      "variables": {
+        "background": "garden",
+        "colour": "silver",
+        "gender": "non-binary",
+        "pose": "guarding a hoard",
+        "role": "dragon, a scaled non-human reptilian beast with horns and folded wings, no human features"
+      },
+      "prompt": "waist-up portrait of one non-binary dragon, a scaled non-human reptilian beast with horns and folded wings, no human features, alone in the picture, centered and facing the viewer, clothing and colour scheme silver, guarding a hoard, background: garden, painted fantasy illustration, full bleed, detailed",
+      "seed": 121,
+      "attempts": [
+        {
+          "seed": 121,
+          "outcome": "ok",
+          "ref": "abeb8d6f03d34c01b1bf189e127e49d6",
+          "detail": "",
+          "workflow": {
+            "name": "sdxl",
+            "sha256": "02e08f842f7a66e0e1be2ebc506ab8339f3b39df639beb86fc04dc240f3ef38d"
+          }
+        }
+      ],
+      "bio": "Silver scales glint in moon-kissed garden. Sample curls tail 'round blooming roses. Whispers to petals, \"Grow, my dears.\" Unexpectedly, they blink with eyes of opal.",
+      "bio_attempts": [
+        {
+          "outcome": "ok",
+          "detail": "",
+          "text": "Silver scales glint in moon-kissed garden. {name} curls tail 'round blooming roses. Whispers to petals, \"Grow, my dears.\" Unexpectedly, they blink with eyes of opal."
+        }
+      ],
+      "error": null,
+      "bio_error": null,
+      "art": true,
+      "framed": true
+    },
+    {
+      "n": 2,
+      "variables": {
+        "background": "temple",
+        "colour": "steel grey",
+        "gender": "non-binary",
+        "pose": "reading",
+        "role": "stone giant, a huge troll-like creature whose skin is cracked grey rock, boulder shoulders, moss growing on its stony hide, not a human"
+      },
+      "prompt": "waist-up portrait of one non-binary stone giant, a huge troll-like creature whose skin is cracked grey rock, boulder shoulders, moss growing on its stony hide, not a human, alone in the picture, centered and facing the viewer, clothing and colour scheme steel grey, reading, background: temple, painted fantasy illustration, full bleed, detailed",
+      "seed": 122,
+      "attempts": [
+        {
+          "seed": 122,
+          "outcome": "ok",
+          "ref": "ddc75f08ddad4c37a6ad75f9077359db",
+          "detail": "",
+          "workflow": {
+            "name": "sdxl",
+            "sha256": "02e08f842f7a66e0e1be2ebc506ab8339f3b39df639beb86fc04dc240f3ef38d"
+          }
+        }
+      ],
+      "bio": "Steel-slate pages rustle. Sample hunkers in the sanctum's silence, fingers like stone bridges turning parchment. Every stone in the temple seems to hold its breath, echoing the giant's quiet.",
+      "bio_attempts": [
+        {
+          "outcome": "ok",
+          "detail": "",
+          "text": "Steel-slate pages rustle. {name} hunkers in the sanctum's silence, fingers like stone bridges turning parchment. Every stone in the temple seems to hold its breath, echoing the giant's quiet."
+        }
+      ],
+      "error": null,
+      "bio_error": null,
+      "art": true,
+      "framed": true
+    }
+  ]
+}

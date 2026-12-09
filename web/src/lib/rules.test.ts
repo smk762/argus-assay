@@ -5,7 +5,7 @@
  */
 
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { join, posix, relative, sep } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BACKGROUND_STATUS, CATALOGUE_STATUS, DRAFT_STATUS, IDENTITY_OUTCOME, JOB_STATUS, SAMPLE_STATUS, STAGE_STATUS, STEP_STATUS } from "./status";
@@ -76,6 +76,53 @@ function closing(text: string, open: number): number {
     }
   }
   return -1;
+}
+
+/**
+ * The arguments of every call to `name` in `text`, each split at its top-level commas: read to the call's own closing
+ * paren, so a nested call's parens or commas can't cut one short. An unclosed call gives ["<unclosed>"].
+ */
+function callArgs(text: string, name: string): string[][] {
+  return [...text.matchAll(new RegExp(`\\b${name}\\(`, "g"))].map((m) => {
+    const open = m.index + m[0].length - 1;
+    const end = closing(text, open);
+    if (end < 0) return ["<unclosed>"];
+    const args: string[] = [];
+    let start = open + 1;
+    for (let i = start; i < end; i++) {
+      const c = text[i];
+      if ("([{\"'`".includes(c)) i = c === "(" || c === "[" || c === "{" ? closing(text, i) : text.indexOf(c, i + 1);
+      else if (c === ",") {
+        args.push(text.slice(start, i).trim());
+        start = i + 1;
+      }
+    }
+    const last = text.slice(start, end).trim();
+    return last ? [...args, last] : args;
+  });
+}
+
+/** A module specifier from `file` as a path under src/ (`@/x`, `./x`, `../x`, with the extension the file has), else as is. */
+function resolveSpec(file: string, spec: string): string {
+  const base = spec.startsWith("@/") ? spec.slice(2) : spec.startsWith(".") ? posix.normalize(posix.join(posix.dirname(file), spec)) : null;
+  if (base === null) return spec;
+  return ["", ".ts", ".tsx", "/index.ts", "/index.tsx"].map((ext) => base + ext).find((f) => sources.includes(f)) ?? base;
+}
+
+/**
+ * Every module `file` imports or re-exports from, resolved under src/, with the names it takes: a named import's names,
+ * or "*" for a default, namespace, side-effect or dynamic import (which can reach anything the module exports).
+ */
+function importsOf(file: string): { target: string; names: string[]; reexport: boolean }[] {
+  const text = read(file);
+  const out = [...text.matchAll(/^\s*(import|export)\s+(?:type\s+)?([^;"'`]*?)\s*from\s*["']([^"']+)["']/gm)].map(([, kw, clause, spec]) => {
+    const named = /^\{([^}]*)\}$/.exec(clause.trim());
+    const names = named ? named[1].split(",").map((x) => x.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]).filter(Boolean) : ["*"];
+    return { target: resolveSpec(file, spec), names, reexport: kw === "export" };
+  });
+  for (const [, spec] of text.matchAll(/^\s*import\s*["']([^"']+)["']/gm)) out.push({ target: resolveSpec(file, spec), names: ["*"], reexport: false });
+  for (const [, spec] of text.matchAll(/\bimport\s*\(\s*["'`]([^"'`]+)["'`]\s*\)/g)) out.push({ target: resolveSpec(file, spec), names: ["*"], reexport: false });
+  return out;
 }
 
 /** Each opening JSX tag of these elements, whole: `{...}` attribute values (an arrow's `=>` too) don't end it. */
@@ -281,7 +328,8 @@ describe("no free-text prompts outside catalogue authoring (rule 3)", () => {
   it("sends the authoring module's text only through saveProjectFile", () => {
     for (const file of AUTHORING) {
       const text = read(file);
-      const imported = [...text.matchAll(/import\s*\{([^}]*)\}\s*from\s*"@\/lib\/api"/g)].flatMap((m) => m[1].split(",").map((x) => x.trim()).filter(Boolean));
+      // pack-argus-assay-3f7718a03a: by the file an import resolves to, so a relative path or a dynamic import counts too.
+      const imported = importsOf(file).filter((i) => i.target === "lib/api.ts").flatMap((i) => i.names);
       expect(imported, `${file} imports from lib/api.ts`).toEqual(["saveProjectFile"]);
       expect(text, `${file} talks to argus-mint itself`).not.toMatch(/\bfetch\(|XMLHttpRequest|sendBeacon/);
     }
@@ -293,8 +341,15 @@ describe("no free-text prompts outside catalogue authoring (rule 3)", () => {
   });
 
   it("has nothing outside the authoring module import its editors", () => {
-    const importers = sources.filter((f) => /from "@\/components\/ProjectEditors"/.test(read(f)));
+    const importers = sources.filter((f) => importsOf(f).some((i) => i.target === "components/ProjectEditors.tsx"));
     expect(importers.sort()).toEqual(["app/projects/[id]/ProjectView.tsx", "app/projects/page.tsx"]);
+  });
+
+  it("has no module pass lib/api.ts or the editors on, so the import checks above see every way in", () => {
+    for (const file of sources) {
+      const passed = importsOf(file).filter((i) => i.reexport && ["lib/api.ts", "components/ProjectEditors.tsx"].includes(i.target));
+      expect(passed, `${file} re-exports`).toEqual([]);
+    }
   });
 });
 
@@ -398,14 +453,26 @@ describe("overlays are components/Modal.tsx (CLAUDE.md, web platform)", () => {
   });
 });
 
+describe("the source checks' own readers", () => {
+  it("read a call's arguments whole, nested calls and strings included", () => {
+    expect(callArgs("cardContractUrl(n, f(a.verifyingContract))", "cardContractUrl")).toEqual([["n", "f(a.verifyingContract)"]]);
+    expect(callArgs('startTrainingStep(p, g(1, ")"), s.next)', "startTrainingStep")).toEqual([["p", 'g(1, ")")', "s.next"]]);
+    expect(callArgs("startTrainingStep(p, s.next", "startTrainingStep")).toEqual([["<unclosed>"]]);
+  });
+
+  it("resolve an import however it is spelled", () => {
+    expect(resolveSpec("components/ProjectEditors.tsx", "../lib/api")).toBe("lib/api.ts");
+    expect(resolveSpec("app/projects/page.tsx", "@/components/ProjectEditors")).toBe("components/ProjectEditors.tsx");
+    expect(resolveSpec("lib/api.ts", "react")).toBe("react");
+  });
+});
+
 describe("explorer links name only the Card contract (CLAUDE.md, static demo)", () => {
   it("passes cardContractUrl a voucher's contract and nothing else", () => {
-    const calls = sources.flatMap((f) => [...read(f).matchAll(/\bcardContractUrl\(([^)]*)\)/g)].map((m) => [f, m[1]] as const));
+    // pack-argus-assay-6343998ddf: each argument read whole, so `cardContractUrl(n, f(x.verifyingContract))` isn't one.
+    const calls = sources.filter((f) => f !== "lib/chain.ts").flatMap((f) => callArgs(read(f), "cardContractUrl").map((args) => [f, args] as const));
     expect(calls.length).toBeGreaterThan(0);
-    for (const [file, args] of calls) {
-      if (file === "lib/chain.ts") continue;
-      expect(args, `${file}: cardContractUrl(${args})`).toMatch(/\.verifyingContract$/);
-    }
+    for (const [file, args] of calls) expect(args.at(-1), `${file}: cardContractUrl(${args.join(", ")})`).toMatch(/^[\w$]+(?:\??\.[\w$]+)*\??\.verifyingContract$/);
     // No other explorer URL is built anywhere: a wallet's page would list someone's holdings.
     for (const file of sources.filter((f) => f !== "lib/chain.ts")) expect(read(file), file).not.toMatch(/basescan\.org|etherscan\.io/);
   });
@@ -438,10 +505,9 @@ describe("the browser decides nothing (rules 1, 5)", () => {
 
   it("runs only the training step argus-mint names as next", () => {
     // The step is in the path, so each request names one step: the page asks only for argus-mint's `next`.
-    const calls = sources.flatMap((f) => [...read(f).matchAll(/\bstartTrainingStep\(([^)]*)\)/g)].map((m) => [f, m[1]] as const));
-    const pages = calls.filter(([f]) => f !== "lib/api.ts");
+    const pages = sources.filter((f) => f !== "lib/api.ts").flatMap((f) => callArgs(read(f), "startTrainingStep").map((args) => [f, args] as const));
     expect(pages.length).toBeGreaterThan(0);
-    for (const [file, args] of pages) expect(args.split(",").at(-1)!.trim(), `${file}: startTrainingStep(${args})`).toMatch(/^\w+\.next!?$/);
+    for (const [file, args] of pages) expect(args.at(-1), `${file}: startTrainingStep(${args.join(", ")})`).toMatch(/^\w+\.next!?$/);
   });
 
   it("works out nothing on the tracker: every stage is argus-mint's, and nothing is counted", () => {

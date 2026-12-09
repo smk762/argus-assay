@@ -31,7 +31,7 @@ stay `proposed` until a person accepts each one.
 | [0004](0004-the-owner-signs-argus-mints-challenge-and-argus-mint-checks-it.md) | The owner signs argus-mint's challenge, and argus-mint checks it | proposed | 2026-11-09 |
 | [0005](0005-pick-template-variables-from-lists-and-send-prompt-text-only-from-catalogue-authoring.md) | Pick template variables from lists, and send prompt text only from catalogue authoring | proposed | 2026-11-09 |
 | [0006](0006-the-svg-preview-is-a-preview-and-argus-mints-png-is-reviewed.md) | The SVG preview is a preview; the PNG argus-mint bakes is what gets reviewed | proposed | 2026-11-09 |
-| [0007](0007-track-argus-mints-dev-at-one-pinned-commit.md) | Track argus-mint's `dev` at one pinned commit | proposed | 2026-11-13 |
+| [0007](0007-track-argus-mints-dev-at-one-pinned-commit.md) | Track argus-mint's `dev` at one pinned commit | proposed | 2026-11-16 |
 | [0008](0008-the-hosted-demo-is-a-recorded-tape-served-by-an-in-browser-argus-mint.md) | The hosted demo is a recorded tape served by an in-browser argus-mint | proposed | 2026-11-15 |
 | [0009](0009-follow-modern-web-guidance-with-native-dialog-overlays-and-a-nonce-csp.md) | Follow Modern Web Guidance, with native dialog overlays and a nonce CSP live and a hash CSP static | proposed | 2026-11-12 |
 | [0010](0010-deploy-the-hosted-demo-through-argus-ci-and-production-from-release-tags.md) | Deploy the hosted demo through argus-ci's pages-deploy, with production from release tags | proposed | 2026-11-25 |

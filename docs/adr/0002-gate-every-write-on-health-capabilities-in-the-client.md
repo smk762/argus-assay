@@ -52,11 +52,13 @@ would have passed (#40, "Partial").
 
 ## Consequences
 
-- Good: a write the server has switched off never leaves the browser, whatever a component does (#45).
+- Good: a write that the last `/health` read shows switched off never leaves the browser, whatever a component does
+  (#45). Between reads, argus-mint's own refusal is the guarantee (below).
 - Good: the source check finds writers by shape, so a new one is covered without updating a list. Removing
   `publishDraft`'s gate was shown to fail it (#45).
-- Bad: the gate is only as fresh as the last `/health` read (`MintProvider` polls it every 15 s). Argus-mint still
-  refuses a write it won't do.
+- Bad: the gate is only as fresh as the last `/health` read (`MintProvider` polls it every 15 s), so a capability
+  switched off since then still reaches the wire. Argus-mint refuses a write it won't do: it is the authority, and the
+  client's gate only saves the request.
 
 ## When to revisit
 

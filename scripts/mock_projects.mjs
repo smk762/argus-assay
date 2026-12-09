@@ -388,7 +388,10 @@ export class MockProjects {
     if (!by || by.includes("\n")) return fail(409, "the reviewer's name is required, on one line");
     f.status = b.decision === "approve" ? "approved" : "retired";
     f.doc.status = f.status;
-    if (b.decision === "approve") Object.assign(f.doc, { approved_by: by, approved_at: this.today() });
+    if (b.decision === "approve") {
+      Object.assign(f.doc, { approved_by: by, approved_at: this.today() });
+      f.hash = hashOf(f.doc); // as argus-mint, which hashes the approved file it wrote: the approval is part of it
+    }
     this.touched(pid);
     return { status: 200, body: structuredClone(f) };
   }

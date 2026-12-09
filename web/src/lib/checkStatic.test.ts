@@ -47,4 +47,17 @@ describe("check-static", () => {
     expect(r.status).toBe(1);
     expect(r.text).toMatch(/docs[/\\]api[/\\]index\.html references a live argus-mint/);
   });
+
+  it("refuses the /mint proxy however its path is quoted", () => {
+    for (const html of [
+      "<a href='/mint/drafts'>d</a>",
+      "<a href=/mint/drafts>d</a>",
+      "<script>fetch(`/mint/drafts`)</script>",
+      '<div style="background:url(/mint/a.png)"></div>',
+      '<img srcset="/a.png 1x, /mint/b.png 2x">',
+      '<div data-x="{&quot;/mint/drafts&quot;}"></div>',
+    ])
+      expect(check(html).status, html).toBe(1);
+    expect(check("<p>The argus-mint docs at docs/mint/ are imported.</p>").status).toBe(0);
+  });
 });

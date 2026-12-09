@@ -15,7 +15,7 @@
 // (checkBios; the numbers are scripts/bio_fit.json's). The fixture's provenance.json, written by
 // scripts/record_demo.py, gives the tape's kind (sample or recorded) and note; the flags override it.
 // docs/demo-recording.md says how the fixture is recorded.
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readLayers } from "./mock_teasers.mjs";
@@ -329,10 +329,14 @@ export function checkBios(bios, fit = BIO_FIT) {
   return problems;
 }
 
+// A recording writes no links: one that points up the tree would recurse for good, and one that points out of the fixture
+// would publish what it names. So a link stops the tape rather than being followed or skipped.
 const walk = (dir) =>
   readdirSync(dir).flatMap((name) => {
     const p = join(dir, name);
-    return statSync(p).isDirectory() ? walk(p) : [p];
+    const st = lstatSync(p);
+    if (st.isSymbolicLink()) throw new Error(`${p}: a symbolic link in the fixture; record the file itself`);
+    return st.isDirectory() ? walk(p) : [p];
   });
 
 /** `GET /projects` and each project's `GET /projects/{id}`, when the fixture was recorded with them (wire 1.11 on). */

@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-11-13
+date: 2026-11-16
 deciders: [smk762]
 supersedes: []
 superseded-by: []
@@ -59,6 +59,11 @@ needed (#16, comment of 2026-11-16).
 Not recorded.
 
 ## Sources
+
+Backfilled on 2026-12-06 (#81), after the decision, from the sources below. It is dated by assay's own decision (the
+comment on #16 and 4c0a9c2, 2026-11-16); the suite rule it follows is from 2026-11-13. The decision is in force on
+`dev`; this record stays `proposed` until a person accepts it ([README](README.md)).
+
 
 - smk762/argus-studio#169 (the suite's sync rule, 2026-11-13).
 - smk762/argus-assay#16 (the sync rule for assay; the decision comment of 2026-11-16).

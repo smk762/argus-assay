@@ -28,4 +28,14 @@ describe("workflows", () => {
       expect(text, `${file} grants write-all`).not.toMatch(/^\s*permissions:\s*write-all/m);
     }
   });
+
+  // pack-argus-assay-f7743737b7: a release tag deploys to production only after CI has passed on its commit.
+  it("deploy a release tag only once CI has passed on its commit", () => {
+    const pages = readFileSync(join(dir, "pages.yml"), "utf8");
+    const gate = pages.indexOf("actions/workflows/ci.yml/runs?head_sha=$SHA");
+    expect(gate, "pages.yml looks up CI on the tag's commit").toBeGreaterThan(0);
+    expect(pages.slice(pages.lastIndexOf("- if:", gate), gate)).toMatch(/startsWith\(github\.ref, 'refs\/tags\/'\)/);
+    expect(pages.slice(gate)).toMatch(/"completed success"\) [^\n]*exit 0/);
+    expect(gate).toBeLessThan(pages.indexOf("step: deploy"));
+  });
 });

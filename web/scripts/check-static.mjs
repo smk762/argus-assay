@@ -31,7 +31,9 @@ for (const file of pages) {
   // `localhost`): prose about the server, not a call to one. Only that prose is let through: the live build's
   // /mint proxy is refused on every page, docs included (pack-argus-assay-190a498e9d).
   const docs = relative(out, file).split(sep)[0] === "docs";
-  if (/"\/mint\//.test(html) || (!docs && /:8108|localhost/.test(html))) problems.push(`${file} references a live argus-mint`);
+  // Any way a page can name the proxy's path: in quotes of each kind, unquoted after `=`, in url( or a srcset, or
+  // escaped as an entity (`&quot;/mint/`) in an attribute or the payload (pack-argus-assay-bdc60fb9a8).
+  if (/["'`(=\s;]\/mint\//.test(html) || (!docs && /:8108|localhost/.test(html))) problems.push(`${file} references a live argus-mint`);
 }
 if (!existsSync(join(out, "_headers"))) problems.push("no _headers file");
 // Chunks may still carry the live client's code (config.ts names argus-mint's default URL); what matters

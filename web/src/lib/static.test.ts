@@ -1,7 +1,7 @@
 // The static demo: the tape made from fixture/, the in-browser argus-mint over it, and the client's
 // static branch, which must read only the tape (never argus-mint's URL).
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -154,6 +154,17 @@ describe("the tape", () => {
     expect(() => buildTape(FIXTURE, { note: "recorded on 192.168.1.20" })).toThrow(/tape: looks like a LAN address/);
   });
 
+  it("refuses a symbolic link in the fixture rather than following it", () => {
+    const copy = mkdtempSync(join(tmpdir(), "assay-tape-"));
+    try {
+      writeFileSync(join(copy, "health.json"), "{}");
+      symlinkSync(copy, join(copy, "loop"));
+      expect(() => buildTape(copy)).toThrow(/symbolic link in the fixture/);
+    } finally {
+      rmSync(copy, { recursive: true, force: true });
+    }
+  });
+
   it("refuses a fixture image with text metadata", () => {
     const copy = mkdtempSync(join(tmpdir(), "assay-tape-"));
     try {
@@ -292,8 +303,10 @@ describe("the in-browser argus-mint", () => {
   it("lays out text from the recording, or approximately", () => {
     const m = mint();
     const t = tape();
-    const frame = t.frames.find((f) => f.frame.status === "approved")!.frame;
-    const recorded = Object.values(t.layouts)[0].slots.name;
+    // The frame the recorded layout's draft is on: a recording is keyed by frame, so another frame's would differ.
+    const [id, layoutOf] = Object.entries(t.layouts)[0];
+    const frame = t.drafts.find((d) => d.id === id)!.draft.frame!;
+    const recorded = layoutOf.slots.name;
     const name = recorded.lines.map((l) => l.text).join(" ");
     const layout = m.post(`/frames/${frame.id}/${frame.version}/layout`, { texts: { name, class: "Something new" } }).body as {
       slots: Record<string, { lines: unknown[] }>;

@@ -18,6 +18,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # to find the CI run on a release tag's commit
 
 jobs:
   deploy:
@@ -26,7 +27,7 @@ jobs:
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     # On the job, so a skipped run never cancels a deploy. One group per environment (a workflow_run's github.ref is
     # the default branch whatever it deploys, so the ref can't key it), and a deploy under way is never cancelled:
     # the newest waiting run goes next (pack-argus-assay-844683cc4e).
@@ -41,6 +42,29 @@ jobs:
           prod-from: tag
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      # A release tag goes to production only once CI has passed on its commit (the push to main that the release made):
+      # the tag alone proves nothing about the code, and `npm test` below is the web tests, not all of CI
+      # (pack-argus-assay-f7743737b7). It waits for a run still under way, and refuses one that failed or never came.
+      - if: steps.plan.outputs.go == 'true' && startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          for _ in $(seq 60); do
+            run=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&per_page=1" \
+              --jq '.workflow_runs[0] // {} | "\(.status // "") \(.conclusion // "")"')
+            case "$run" in
+              "completed success") echo "CI passed on $SHA"; exit 0 ;;
+              completed*) echo "::error::CI on $SHA ended ${run#completed }: not deploying it to production"; exit 1 ;;
+              " ") echo "no CI run on $SHA yet" ;;
+              *) echo "CI on $SHA: $run" ;;
+            esac
+            sleep 15
+          done
+          echo "::error::no passing CI run on $SHA after 15 minutes: not deploying it to production"
+          exit 1
 
       - if: steps.plan.outputs.go == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -60,7 +84,7 @@ jobs:
         working-directory: web
 
       - if: steps.plan.outputs.go == 'true'
-        run: npm test # a dispatch doesn't wait for CI
+        run: npm test # a dispatch to staging doesn't wait for CI
         working-directory: web
 
       - if: steps.plan.outputs.go == 'true'

@@ -54,14 +54,44 @@ describe("links into a project", () => {
     for (const file of modules) expect(rawProjectLinks(readFileSync(join(src, file), "utf8")), file).toEqual([]);
   });
 
+  it("finds a value encoded twice however it is written", () => {
+    for (const bad of [
+      "encodeURIComponent(encodeURIComponent(id))",
+      "encodeURIComponent( encodeURIComponent(id) )",
+      "const e = encodeURIComponent(id); go(encodeURIComponent(e));",
+      "let e = encodeURIComponent(id); go(encodeURIComponent( e ));",
+      "var e; e = encodeURIComponent(id); go(encodeURIComponent(e));",
+    ])
+      expect(doubleEncoded(bad), bad).not.toEqual([]);
+    for (const good of [
+      "go(encodeURIComponent(id))",
+      // The same name in another function is another binding.
+      "function a() { const e = encodeURIComponent(id); go(e); }\nfunction b(e) { go(encodeURIComponent(e)); }",
+    ])
+      expect(doubleEncoded(good), good).toEqual([]);
+  });
+
   it("encode it once: never a value that is already encoded (pack-argus-assay-a0b248223f)", () => {
-    for (const file of modules) {
-      const text = readFileSync(join(src, file), "utf8");
-      const encoded = [...text.matchAll(/\bconst (\w+) = encodeURIComponent\(/g)].map((m) => m[1]);
-      // `name` matched \w+ above, so it carries no regex syntax (and the source read is this repo's own).
-      // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
-      const twice = encoded.filter((name) => new RegExp(`encodeURIComponent\\(${name}\\)`).test(text));
-      expect(twice, file).toEqual([]);
-    }
+    for (const file of modules) expect(doubleEncoded(readFileSync(join(src, file), "utf8")), file).toEqual([]);
   });
 });
+
+/**
+ * Each place a value is encoded twice (pack-argus-assay-c9f625d243): a call nested in another, or a name given an
+ * encoded value (const, let, var or a plain assignment) and encoded again later in the same block, where that binding
+ * is still the one in scope.
+ */
+function doubleEncoded(text: string): string[] {
+  const found = [...text.matchAll(/encodeURIComponent\(\s*encodeURIComponent\(/g)].map((m) => m[0]);
+  for (const m of text.matchAll(/\b(\w+)\s*=(?!=)\s*encodeURIComponent\(/g)) {
+    const from = m.index + m[0].length;
+    let depth = 0;
+    let end = from;
+    for (; end < text.length && depth >= 0; end++) depth += text[end] === "{" ? 1 : text[end] === "}" ? -1 : 0;
+    // `m[1]` matched \w+, so it carries no regex syntax (and the source read is this repo's own).
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
+    const again = new RegExp(`encodeURIComponent\\(\\s*${m[1]}\\s*\\)`).exec(text.slice(from, end));
+    if (again) found.push(`${m[1]}: ${again[0]}`);
+  }
+  return found;
+}

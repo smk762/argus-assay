@@ -204,7 +204,7 @@ describe("the mock's project files", () => {
       expect(res?.body.detail, body).toMatch(/extra fields not permitted: (__proto__|constructor|toString)/);
     }
     // A field the doc lacks isn't filled from its prototype either.
-    const smuggled = save(m, Object.assign(JSON.parse(`{"__proto__": {"prompt": ${JSON.stringify(prompt)}}}`), doc));
+    const smuggled = save(m, { ...(JSON.parse(`{"__proto__": {"prompt": ${JSON.stringify(prompt)}}}`) as Record<string, unknown>), ...doc });
     expect(smuggled?.status).toBe(422);
   });
 

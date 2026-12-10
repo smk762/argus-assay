@@ -137,17 +137,47 @@ const JPEG_TEXT = { 0xe1: "an EXIF or XMP segment (APP1)", 0xed: "an IPTC segmen
 export function checkBinary(buf, where) {
   const problems = [];
   if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
-    for (let o = 8; o + 8 <= buf.length; o += 12 + buf.readUInt32BE(o)) {
+    // pack-argus-assay-f300170f72: the walk covers the whole file. A chunk running past the end, or any byte after
+    // IEND (which decoders ignore but the tape would still publish), is refused rather than left unread.
+    let o = 8;
+    let ended = false;
+    while (!ended && o + 12 <= buf.length) {
+      const end = o + 12 + buf.readUInt32BE(o);
       const type = buf.toString("latin1", o + 4, o + 8);
+      if (end > buf.length) break;
       if (PNG_TEXT.has(type)) problems.push(`${where}: carries a ${type} chunk (text metadata); strip it before recording`);
-      if (type === "IEND") break;
+      ended = type === "IEND";
+      o = end;
     }
+    if (!ended || o !== buf.length) problems.push(`${where}: the tape can't read this PNG to its end (a chunk past the end, no IEND, or bytes after it)`);
   } else if (buf[0] === 0xff && buf[1] === 0xd8) {
-    for (let o = 2; o + 4 <= buf.length && buf[o] === 0xff; o += 2 + buf.readUInt16BE(o + 2)) {
+    // pack-argus-assay-f300170f72: past each scan (SOS) too, to EOI, which must end the file. A progressive JPEG has
+    // several scans, with segments between them; trailing data after EOI is refused.
+    let o = 2;
+    let ended = false;
+    while (!ended && o + 2 <= buf.length && buf[o] === 0xff) {
       const marker = buf[o + 1];
-      if (marker === 0xda || marker === 0xd9) break; // image data follows
+      if (marker === 0xff) {
+        o += 1; // fill byte
+        continue;
+      }
+      if (marker === 0xd9) {
+        ended = true;
+        o += 2;
+        break;
+      }
+      if (o + 4 > buf.length) break;
+      const end = o + 2 + buf.readUInt16BE(o + 2);
+      if (end > buf.length) break;
       if (marker in JPEG_TEXT) problems.push(`${where}: carries ${JPEG_TEXT[marker]} (text metadata); strip it before recording`);
+      o = end;
+      if (marker === 0xda) {
+        // Entropy-coded data, up to the next marker that isn't a stuffed 0x00 or a restart (RST0-7).
+        while (o + 1 < buf.length && !(buf[o] === 0xff && buf[o + 1] !== 0x00 && !(buf[o + 1] >= 0xd0 && buf[o + 1] <= 0xd7))) o++;
+        if (o + 1 >= buf.length) o = buf.length + 1; // no marker after the scan: no EOI
+      }
     }
+    if (!ended || o !== buf.length) problems.push(`${where}: the tape can't read this JPEG to its end (a segment past the end, no EOI, or bytes after it)`);
   } else if (SFNT.has(buf.toString("latin1", 0, 4))) {
     // pack-argus-assay-08a7334d05: by magic, not extension, so a WOFF, WOFF2 or TTC renamed .ttf isn't read as an
     // sfnt whose name table comes out empty. A font whose name table can't be read isn't published either.

@@ -88,6 +88,30 @@ describe("the tape", () => {
     expect(checkPublic(json({ keys: [k] }), "tape").join()).toMatch(/a list in keys.* may be a key/);
   });
 
+  // pack-argus-assay-f300170f72: the scan reads the whole file, so nothing rides after IEND, a scan or EOI unread.
+  it("refuses an image with bytes it can't read to the end: after IEND or EOI, or a chunk past the end", () => {
+    const png = readFileSync(join(FIXTURE, "drafts", tape().drafts[0].id, "image.png"));
+    const text = Buffer.from("prompt\0a lighthouse at dusk", "latin1");
+    const chunk = Buffer.concat([Buffer.alloc(4), Buffer.from("tEXt"), text, Buffer.alloc(4)]);
+    chunk.writeUInt32BE(text.length, 0);
+    // A tEXt chunk after IEND, or raw bytes there, are refused.
+    expect(checkBinary(Buffer.concat([png, chunk]), "x.png").join()).toMatch(/can't read this PNG to its end/);
+    expect(checkBinary(Buffer.concat([png, text]), "x.png").join()).toMatch(/can't read this PNG to its end/);
+    // A chunk length that runs past the end no longer ends the walk quietly.
+    const long = Buffer.from(png);
+    long.writeUInt32BE(0x7fffffff, 8);
+    expect(checkBinary(long, "x.png").join()).toMatch(/can't read this PNG to its end/);
+    expect(checkBinary(png.subarray(0, png.length - 12), "x.png").join()).toMatch(/can't read this PNG to its end/);
+
+    const jpg = readFileSync(join(FIXTURE, tape().files.find((f) => f.endsWith(".jpg"))!));
+    // A comment segment after EOI, or after the scan before EOI, or trailing bytes: all refused.
+    const com = Buffer.concat([Buffer.from([0xff, 0xfe, 0x00, text.length + 2]), text]);
+    expect(checkBinary(Buffer.concat([jpg, com]), "x.jpg").join()).toMatch(/can't read this JPEG to its end/);
+    expect(checkBinary(Buffer.concat([jpg.subarray(0, -2), com, jpg.subarray(-2)]), "x.jpg").join()).toMatch(/a comment \(COM\)/);
+    expect(checkBinary(Buffer.concat([jpg, text]), "x.jpg").join()).toMatch(/can't read this JPEG to its end/);
+    expect(checkBinary(jpg.subarray(0, -2), "x.jpg").join()).toMatch(/can't read this JPEG to its end/);
+  });
+
   it("refuses an image that carries text metadata, and a font name that isn't public", () => {
     const png = readFileSync(join(FIXTURE, "drafts", tape().drafts[0].id, "image.png"));
     expect(checkBinary(png, "x.png")).toEqual([]);

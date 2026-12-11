@@ -83,6 +83,9 @@ function closing(text: string, open: number): number {
  * paren, so a nested call's parens or commas can't cut one short. An unclosed call gives ["<unclosed>"].
  */
 function callArgs(text: string, name: string): string[][] {
+  // pack-argus-assay-e8ff2af612: `name` is a function's name, so it carries no regex syntax; anything else is refused.
+  if (!/^[A-Za-z_]\w*$/.test(name)) throw new Error(`callArgs: ${JSON.stringify(name)} isn't an identifier`);
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
   return [...text.matchAll(new RegExp(`\\b${name}\\(`, "g"))].map((m) => {
     const open = m.index + m[0].length - 1;
     const end = closing(text, open);
@@ -458,6 +461,8 @@ describe("the source checks' own readers", () => {
     expect(callArgs("cardContractUrl(n, f(a.verifyingContract))", "cardContractUrl")).toEqual([["n", "f(a.verifyingContract)"]]);
     expect(callArgs('startTrainingStep(p, g(1, ")"), s.next)', "startTrainingStep")).toEqual([["p", 'g(1, ")")', "s.next"]]);
     expect(callArgs("startTrainingStep(p, s.next", "startTrainingStep")).toEqual([["<unclosed>"]]);
+    // pack-argus-assay-e8ff2af612: the name goes into a RegExp, so only an identifier is taken.
+    for (const bad of ["(a+)+$", "f|g", "a.b", "$t", ""]) expect(() => callArgs("f(x)", bad), bad).toThrow(/isn't an identifier/);
   });
 
   it("resolve an import however it is spelled", () => {

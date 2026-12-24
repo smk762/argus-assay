@@ -32,18 +32,6 @@
  ],
  "entries": [
   {
-   "rule": "agent-instruction-owners",
-   "path": ".cursor/rules/agent-coding-packs.mdc",
-   "text": "---",
-   "count": 1
-  },
-  {
-   "rule": "agent-instruction-owners",
-   "path": "AGENTS.md",
-   "text": "## Setup",
-   "count": 1
-  },
-  {
    "rule": "data-path-join",
    "path": "scripts/record_demo.py",
    "text": "(dst / file).write_bytes(data)",

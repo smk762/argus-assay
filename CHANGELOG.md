@@ -5,6 +5,8 @@ bump may break things.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
 ### Added
 
 - A `v*` tag creates the GitHub Release from that version's section of this file.

@@ -166,7 +166,25 @@ describe("the in-browser argus-mint and the mock answer alike", { timeout: 20_00
     const m = demo();
     const pending = ((await fromMock("GET", "/drafts?status=pending")).body as DraftList).items.find((d) => d.awaiting.includes("moderator"));
     expect(pending, "the fixture has a draft awaiting the moderator").toBeTruthy();
-    const after = (await same(m, "POST", `/drafts/${pending!.id}/review`, { role: "moderator", approve: true, by: "parity", note: "" })) as {
+    // Wire 1.23: a review naming a stale image_sha256 is refused (409) with argus-mint's message, and leaves the draft untouched.
+    const stale = "0".repeat(64);
+    const [mockStale, demoStale] = [
+      await fromMock("POST", `/drafts/${pending!.id}/review`, { role: "moderator", approve: true, by: "parity", note: "", image_sha256: stale }),
+      fromDemo(m, "POST", `/drafts/${pending!.id}/review`, { role: "moderator", approve: true, by: "parity", note: "", image_sha256: stale }),
+    ];
+    expect(mockStale.status).toBe(409);
+    expect(demoStale).toEqual(mockStale);
+    expect((mockStale.body as { detail: string }).detail).toMatch(/the card was redrawn since that image was shown/);
+    await refused(m, `/drafts/${pending!.id}/review`, { role: "moderator", approve: true, by: "parity", note: "", image_sha256: "not-a-sha" });
+    await same(m, "GET", `/drafts/${pending!.id}`);
+
+    const after = (await same(m, "POST", `/drafts/${pending!.id}/review`, {
+      role: "moderator",
+      approve: true,
+      by: "parity",
+      note: "",
+      image_sha256: pending!.image_sha256,
+    })) as {
       status: string;
       awaiting: string[];
     };
@@ -175,6 +193,17 @@ describe("the in-browser argus-mint and the mock answer alike", { timeout: 20_00
     await refused(m, `/drafts/${pending!.id}/review`, { role: "moderator", approve: true, by: "parity", note: "" });
     await refused(m, "/drafts/nope/review", { role: "moderator", approve: true, by: "parity", note: "" });
 
+    // After an owner edit redraws the card (giving it a new image_sha256), a review carrying the old hash is 409.
+    const oldSha = pending!.image_sha256;
+    await fromMock("POST", `/drafts/${pending!.id}/edit`, { name: "Redrawn Card", message: "m", signature: "0xdemo" });
+    fromDemo(m, "POST", `/drafts/${pending!.id}/edit`, { name: "Redrawn Card", message: "m", signature: "0xdemo" });
+    const [mockAfterEdit, demoAfterEdit] = [
+      await fromMock("POST", `/drafts/${pending!.id}/review`, { role: "moderator", approve: true, by: "parity", note: "", image_sha256: oldSha }),
+      fromDemo(m, "POST", `/drafts/${pending!.id}/review`, { role: "moderator", approve: true, by: "parity", note: "", image_sha256: oldSha }),
+    ];
+    expect(mockAfterEdit.status).toBe(409);
+    expect(demoAfterEdit).toEqual(mockAfterEdit);
+
     // A decision that is neither approve nor retire is refused, and leaves the draft template a draft.
     for (const decision of [undefined, "reject"]) await refused(m, "/templates/demo-portrait/2/review", { decision, by: "parity" });
     await same(m, "GET", "/templates");
@@ -182,7 +211,8 @@ describe("the in-browser argus-mint and the mock answer alike", { timeout: 20_00
     await same(m, "POST", "/templates/demo-portrait/2/review", { decision: "approve", by: "parity" });
     await same(m, "POST", "/frames/card-green/1/review", { decision: "retire", by: "parity" });
     await refused(m, "/templates/nope/1/review", { decision: "approve", by: "parity" });
-    for (const path of ["/templates", "/frames", "/drafts"]) await same(m, "GET", path);
+    // After the edit, mock and DemoMint generated their own random image_sha256, so check the catalogue lists.
+    for (const path of ["/templates", "/frames"]) await same(m, "GET", path);
   });
 });
 
@@ -236,15 +266,15 @@ describe("teaser project authoring: the mock keeps it in memory, the hosted demo
       return mine.length > 0 && mine.every((c) => c.passed);
     };
     const draft = detail.files.find((f) => f.status === "draft" && f.kind !== "teasers" && passing(f));
-    if (!draft) return;
-    const path = `/projects/${recorded.id}/files/${draft.kind}/${draft.id}/${draft.version}`;
+    expect(draft, "the recorded project carries a draft file with passing SingGuard verdicts").toBeTruthy();
+    const path = `/projects/${recorded.id}/files/${draft!.kind}/${draft!.id}/${draft!.version}`;
     const approved = (await fromMock("POST", `${path}/review`, { decision: "approve", by: "parity" })).body as ProjectFile;
     expect(approved.status).toBe("approved");
     expect(approved.doc).toMatchObject({ status: "approved", approved_by: "parity" });
     // An approved file never changes: saving it again is refused (a change is a new version).
     expect((await fromMock("POST", path, { doc: saveDoc(approved.doc) })).status).toBe(409);
     const after = (await fromMock("GET", `/projects/${recorded.id}`)).body as ProjectDetail;
-    expect(after.files.find((f) => f.kind === draft.kind && f.id === draft.id)?.status).toBe("approved");
+    expect(after.files.find((f) => f.kind === draft!.kind && f.id === draft!.id)?.status).toBe("approved");
   });
 });
 
@@ -330,8 +360,16 @@ describe("a teaser's layers: the mock takes argus-mint's writes in memory, the h
     expect((await fromMock("POST", `/drafts/${approved.id}/posted`, { ...post, at: "2026-11-18T09:30:00" })).status, "no time zone").toBe(422);
     expect((await fromMock("POST", `/drafts/${approved.id}/posted`, { ...post, url: "ftp://x" })).status, "not http(s)").toBe(422);
     const after = (await fromMock("GET", "/posts/ready")).body as ReadyTeasers;
-    expect(after.items.find((i) => i.id === approved.id)).toMatchObject({ posted: true });
+    expect(after.items.find((i) => i.id === approved.id)).toMatchObject({ posted: true, current: true });
     const detail = (await fromMock("GET", `/drafts/${approved.id}`)).body as DraftDetail;
     expect(detail.posts?.filter((p) => p.where === "parity")).toHaveLength(1);
+
+    // Wire 1.23: retiring the frame an approved teaser was made with drops it from GET /posts/ready in both stand-ins.
+    const m = demo();
+    expect((m.get("/posts/ready").body as ReadyTeasers).items.some((i) => i.id === approved.id)).toBe(true);
+    const frame = detail.draft.frame!;
+    await same(m, "POST", `/frames/${frame.id}/${frame.version}/review`, { decision: "retire", by: "parity" });
+    const afterRetire = (await same(m, "GET", "/posts/ready")) as ReadyTeasers;
+    expect(afterRetire.items.some((i) => i.id === approved.id)).toBe(false);
   });
 });

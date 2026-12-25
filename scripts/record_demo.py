@@ -401,6 +401,87 @@ class CachedWriter:
         return getattr(self.inner, attr)
 
 
+def recorded_verdicts(src_fixture: Path) -> dict[str, list]:
+    """SingGuard verdicts from an earlier real recording (``provenance.json`` kind ``recorded``):
+    project file ``guard`` blocks and ``ok`` bio attempts, keyed by ``<policy>:<sha256(text)>``.
+    Never reads a ``sample`` fixture, whose verdicts came from a stand-in."""
+    prov_path = src_fixture / "provenance.json"
+    if not prov_path.is_file():
+        return {}
+    try:
+        if json.loads(prov_path.read_text()).get("kind") != "recorded":
+            return {}
+    except ValueError:
+        return {}
+    out: dict[str, list] = {}
+    for pf in sorted((src_fixture / "projects").glob("*.json")) if (src_fixture / "projects").is_dir() else ():
+        for f in json.loads(pf.read_text()).get("files", []):
+            for g in f.get("doc", {}).get("guard", []):
+                if not g.get("passed") and g.get("detail") == "unchecked":
+                    continue
+                out[f"{g['policy']}:{g['sha256']}"] = [bool(g["passed"]), str(g.get("detail", ""))]
+    for df in sorted((src_fixture / "drafts").glob("*.json")) if (src_fixture / "drafts").is_dir() else ():
+        bio = (json.loads(df.read_text()).get("draft") or {}).get("bio") or {}
+        for att in bio.get("attempts", []):
+            if att.get("outcome") == "ok":
+                out[f"default:{hashlib.sha256(att['text'].encode()).hexdigest()}"] = [True, ""]
+    for sf in sorted((src_fixture / "samples").glob("*.json")) if (src_fixture / "samples").is_dir() else ():
+        for item in json.loads(sf.read_text()).get("items", []):
+            for att in item.get("bio_attempts", []):
+                if att.get("outcome") == "ok":
+                    out[f"default:{hashlib.sha256(att['text'].encode()).hexdigest()}"] = [True, ""]
+    return out
+
+
+class CachedDarkroom:
+    """Wraps ``darkroom.check_text`` with ``DIR/verdicts.json`` (seeded from ``recorded_verdicts``):
+    a verdict holds while the text's sha256 and the policy match, as argus-mint's ``fresh_verdicts``
+    holds them across restarts. ``unchecked`` (no SingGuard verdict) is never cached."""
+
+    def __init__(self, inner, path: Path | None, seed: dict[str, list]):
+        self.inner, self.path = inner, path
+        on_disk: dict[str, list] = {}
+        if path and path.is_file():
+            try:
+                loaded = json.loads(path.read_text())
+                if isinstance(loaded, dict):
+                    on_disk = {
+                        k: [bool(v[0]), str(v[1])]
+                        for k, v in loaded.items()
+                        if isinstance(v, list) and len(v) == 2 and (v[0] or v[1] != "unchecked")
+                    }
+            except ValueError as e:
+                print(f"  {path} is unreadable ({e}); keeping only recorded verdicts", file=sys.stderr)
+        self.kept: dict[str, list] = {**seed, **on_disk}
+        if path and self.kept != on_disk:
+            self._write()
+
+    def _write(self) -> None:
+        assert self.path is not None
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_name(f".{self.path.name}.tmp")
+        tmp.write_text(json.dumps(self.kept, indent=1, ensure_ascii=False))
+        os.replace(tmp, self.path)
+
+    def check_text(self, text: str, policy: str | None = None) -> tuple[bool, str]:
+        key = f"{policy or 'default'}:{hashlib.sha256(text.encode()).hexdigest()}"
+        if key in self.kept:
+            ok, detail = self.kept[key]
+            return bool(ok), str(detail)
+        if self.inner is None:
+            return False, "unchecked"
+        ok, detail = self.inner.check_text(text, policy=policy)
+        if (ok or detail != "unchecked") and self.path:
+            self.kept[key] = [ok, detail]
+            self._write()
+        return ok, detail
+
+    def __getattr__(self, attr):
+        if self.inner is None:
+            raise AttributeError(attr)
+        return getattr(self.inner, attr)
+
+
 class StandInWriter:
     """The hand-written bio for the card the prompt describes."""
 
@@ -454,10 +535,9 @@ OOM = ("out of memory", "would exceed allowed memory")
 def gpu_window(real: bool) -> None:
     """Start no GPU work from :50 to :05 (a scheduled job has the GPU then, and needs a few minutes to
     release it), nor while darkroom is busy with someone else's job."""
-    if not real:
-        return
     gate = GATE["darkroom"]
-    assert gate is not None, "a real run sets GATE before any GPU work"
+    if not real or gate is None:
+        return
     while True:
         now = datetime.now(UTC)
         if UNTIL and f"{now:%H:%M}" >= UNTIL:
@@ -641,7 +721,10 @@ POST_WHERE = "demo"
 
 def load_project_doc(path: Path) -> dict:
     """Load a project YAML or JSON file and require a non-empty mapping, naming the file on failure."""
-    text = path.read_text()
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        sys.exit(f"{path}: failed to read document: {e}")
     try:
         doc = json.loads(text) if path.suffix == ".json" else yaml.safe_load(text)
     except (json.JSONDecodeError, yaml.YAMLError) as e:
@@ -815,9 +898,12 @@ def plan(real: bool) -> str:
 
 
 def reachable(darkroom: str, ollama: str, model: str) -> None:
-    """Stop before any work unless darkroom answers and Ollama has the bio model (neither call uses the GPU)."""
+    """Stop before any work unless (when given) darkroom answers and Ollama has the bio model (neither call uses the GPU)."""
     try:
-        DarkroomClient(darkroom, timeout=10).health()
+        if darkroom:
+            DarkroomClient(darkroom, timeout=10).health()
+        if not ollama:
+            return
         tags = httpx.get(f"{ollama.rstrip('/')}/api/tags", timeout=10).json()
     except (httpx.HTTPError, ValueError) as e:
         sys.exit(f"the GPU host isn't ready: {e}")
@@ -830,13 +916,22 @@ def reachable(darkroom: str, ollama: str, model: str) -> None:
         sys.exit(f"Ollama doesn't have {model} (ollama pull {model})")
 
 
+class CacheOnlyWriter:
+    """Used when --real --cache --no-render runs without --ollama: every bio must already be in the cache."""
+
+    def write(self, **kw) -> str:
+        raise BioError("--no-render without --ollama: bio is not in the cache (or missed a check), so it cannot be rewritten")
+
+
 def main(a: argparse.Namespace) -> None:
     mint = Path(sys.modules["argus_mint"].__file__).resolve().parents[2]
     src_fixture, out = a.fixture.resolve(), a.out.resolve()
-    if a.real and not (a.darkroom and a.ollama):
+    cached_only = bool(a.no_render and a.cache and not a.rewrite_bio)
+    if a.real and not cached_only and not (a.darkroom and a.ollama):
         sys.exit("--real needs DARKROOM_URL and OLLAMA_URL (or --darkroom and --ollama)")
     if a.real:
         reachable(a.darkroom, a.ollama, yaml.safe_load((HERE / "demo-bio-v1.yaml").read_text())["model"])
+    seed_verdicts = recorded_verdicts(src_fixture) if a.real and a.cache else {}
     print(plan(a.real), file=sys.stderr)
     by = "maintainer" if a.real else "fixture"
     with tempfile.TemporaryDirectory() as tmp:
@@ -869,8 +964,10 @@ def main(a: argparse.Namespace) -> None:
         default = t.model if t.model in {e.model for e in entries} else entries[0].model
 
         if a.real:
-            darkroom, writer = DarkroomClient(a.darkroom), OllamaWriter(a.ollama)
-            GATE["darkroom"] = DarkroomClient(a.darkroom, timeout=10)
+            raw_darkroom = DarkroomClient(a.darkroom) if a.darkroom else None
+            darkroom = CachedDarkroom(raw_darkroom, a.cache / "verdicts.json" if a.cache else None, seed_verdicts)
+            writer = OllamaWriter(a.ollama) if a.ollama else CacheOnlyWriter()
+            GATE["darkroom"] = None if cached_only or not a.darkroom else DarkroomClient(a.darkroom, timeout=10)
         else:
             darkroom = StandInDarkroom([landscape(images[e.id]) for e in entries if e.model == default])
             writer = StandInWriter()
@@ -1037,8 +1134,8 @@ def main(a: argparse.Namespace) -> None:
         try:
             (stage / "drafts").mkdir()
 
-            def dump(rel: str, path: str) -> object:
-                response = c.get(path)
+            def dump(rel: str, path: str, *, auth: bool = False) -> object:
+                response = c.get(path, headers=AUTH if auth else {})
                 if response.status_code != 200:
                     sys.exit(f"recording {path}: HTTP {response.status_code} {response.text[:300]}")
                 data = response.json()
@@ -1073,9 +1170,18 @@ def main(a: argparse.Namespace) -> None:
                             (stage / "samples" / job["id"] / f"{item['n']}-{which}.png").write_bytes(png)
             dump("library.json", "/library")
             (stage / "projects").mkdir()
-            for p in dump("projects.json", "/projects")["projects"]:  # type: ignore[index]
+            for p in dump("projects.json", "/projects", auth=True)["projects"]:  # type: ignore[index]
                 pid = p["id"]
-                detail = dump(f"projects/{pid}.json", f"/projects/{pid}")
+                detail = dump(f"projects/{pid}.json", f"/projects/{pid}", auth=True)
+                if a.real:
+                    unchecked = [
+                        f"{f['kind']} {f['id']} v{f['version']}: {g['field']}"
+                        for f in detail["files"]  # type: ignore[index]
+                        for g in f.get("doc", {}).get("guard", [])
+                        if not g.get("passed") and g.get("detail") == "unchecked"
+                    ]
+                    if unchecked:
+                        sys.exit("--no-render without --darkroom: missing SingGuard verdict for " + ", ".join(unchecked))
                 (stage / "projects" / pid / "backgrounds").mkdir(parents=True)
                 for s in dump(f"projects/{pid}/backgrounds.json", f"/projects/{pid}/backgrounds")["sets"]:  # type: ignore[index]
                     for bg in s["backgrounds"]:

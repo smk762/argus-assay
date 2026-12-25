@@ -50,6 +50,56 @@ describe("record_demo.py", () => {
     expect(py).toMatch(/finally:\n\s+teasers_mod\.teaser_seed = derived/);
   });
 
+  it("seeds cached text verdicts only from a real recorded fixture, never a stand-in sample or unchecked", () => {
+    const script = fileURLToPath(new URL("../../../scripts/record_demo.py", import.meta.url));
+    const dir = mkdtempSync(join(tmpdir(), "assay-record-verdicts-"));
+    try {
+      const sha = "a".repeat(64);
+      const uncheckedSha = "b".repeat(64);
+      for (const kind of ["sample", "recorded"]) {
+        const fix = join(dir, kind);
+        mkdirSync(join(fix, "projects"), { recursive: true });
+        writeFileSync(join(fix, "provenance.json"), JSON.stringify({ kind }));
+        writeFileSync(
+          join(fix, "projects", "example-teasers.json"),
+          JSON.stringify({
+            files: [
+              {
+                doc: {
+                  guard: [
+                    { policy: "default", sha256: sha, passed: true, detail: "" },
+                    { policy: "default", sha256: uncheckedSha, passed: false, detail: "unchecked" },
+                  ],
+                },
+              },
+            ],
+          }),
+        );
+      }
+      const cacheFile = join(dir, "cache", "verdicts.json");
+      const runner = [
+        "import ast, hashlib, json, os, sys",
+        "from pathlib import Path",
+        "tree = ast.parse(Path(sys.argv[1]).read_text())",
+        "wanted = {'recorded_verdicts', 'CachedDarkroom'}",
+        "nodes = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name in wanted]",
+        "ns = {'Path': Path, 'json': json, 'hashlib': hashlib, 'os': os, 'sys': sys}",
+        "exec(compile(ast.Module(body=nodes, type_ignores=[]), sys.argv[1], 'exec'), ns)",
+        "sample = ns['recorded_verdicts'](Path(sys.argv[2]) / 'sample')",
+        "real = ns['recorded_verdicts'](Path(sys.argv[2]) / 'recorded')",
+        "cache_path = Path(sys.argv[3])",
+        "cd = ns['CachedDarkroom'](None, cache_path, real)",
+        "persisted = json.loads(cache_path.read_text())",
+        "print(json.dumps({'sample': len(sample), 'real': len(real), 'persisted': len(persisted), 'miss': list(cd.check_text('new text'))}))",
+      ].join("\n");
+      const run = spawnSync("python3", ["-c", runner, script, dir, cacheFile], { encoding: "utf8" });
+      expect(run.status, run.stderr).toBe(0);
+      expect(JSON.parse(run.stdout)).toEqual({ sample: 0, real: 1, persisted: 1, miss: [false, "unchecked"] });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   // pack-argus-assay-7a35b298eb: empty or non-mapping YAML/JSON files exit with a clear error naming the file.
   it("reports the file path instead of crashing on empty or non-mapping project files", () => {
     const script = fileURLToPath(new URL("../../../scripts/record_demo.py", import.meta.url));
@@ -108,6 +158,83 @@ describe("record_demo.py", () => {
         expect(run.stdout, c.name).toContain("SYSTEM_EXIT:");
         expect(run.stdout, c.name).toContain(target);
       }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // pack-argus-assay-0559231ec1: reading project files uses UTF-8 and catches OSError/UnicodeDecodeError with the file path.
+  it("reads project files as UTF-8 under C locale and reports missing or unreadable files with the path", () => {
+    const script = fileURLToPath(new URL("../../../scripts/record_demo.py", import.meta.url));
+    const dir = mkdtempSync(join(tmpdir(), "assay-record-utf8-"));
+    try {
+      const runner = [
+        "import ast, json, shutil, sys, types",
+        "from pathlib import Path",
+        "try:",
+        "    import yaml",
+        "except ImportError:",
+        "    yaml = types.SimpleNamespace(",
+        "        YAMLError=ValueError,",
+        "        safe_load=lambda s: {'id': 'p', 'version': 1, 'caption': s} if s.strip() else None,",
+        "    )",
+        "src_text = Path(sys.argv[1]).read_text(encoding='utf-8')",
+        "tree = ast.parse(src_text)",
+        "wanted = {'load_project_doc', 'author_project'}",
+        "nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in wanted]",
+        "mod = ast.Module(body=nodes, type_ignores=[])",
+        "class Resp:",
+        "    status_code = 200",
+        "    text = ''",
+        "class Client:",
+        "    def post(self, *a, **kw): return Resp()",
+        "ns = {",
+        "    'Path': Path, 'json': json, 'yaml': yaml, 'shutil': shutil, 'sys': sys,",
+        "    'PROJECT': 'example-teasers', 'REVIEW_KEYS': (), 'AUTH': {}, 'PROJECT_APPROVE': (),",
+        "    'approved': lambda *a, **kw: None, 'TestClient': object,",
+        "}",
+        "exec(compile(mod, sys.argv[1], 'exec'), ns)",
+        "try:",
+        "    ns['author_project'](Client(), Path(sys.argv[2]), 'tester', Path(sys.argv[3]))",
+        "    print('OK')",
+        "except SystemExit as e:",
+        "    print('SYSTEM_EXIT:' + str(e))",
+      ].join("\n");
+      const cLocaleEnv = { ...process.env, LC_ALL: "C", LANG: "C", PYTHONUTF8: "0", PYTHONCOERCECLOCALE: "0" };
+
+      // Missing project.yaml exits cleanly with the file path instead of uncaught FileNotFoundError.
+      const missingDir = join(dir, "missing");
+      mkdirSync(missingDir, { recursive: true });
+      const missingRun = spawnSync("python3", ["-c", runner, script, missingDir, join(dir, "missing-out")], {
+        encoding: "utf8",
+        env: cLocaleEnv,
+      });
+      expect(missingRun.status, missingRun.stderr).toBe(0);
+      expect(missingRun.stdout).toContain("SYSTEM_EXIT:");
+      expect(missingRun.stdout).toContain(join(missingDir, "project.yaml"));
+
+      // Invalid UTF-8 bytes exit cleanly with the file path instead of uncaught UnicodeDecodeError.
+      const badUtf8Dir = join(dir, "bad-utf8");
+      mkdirSync(badUtf8Dir, { recursive: true });
+      writeFileSync(join(badUtf8Dir, "project.yaml"), Buffer.from([0xff, 0xfe, 0x00]));
+      const badUtf8Run = spawnSync("python3", ["-c", runner, script, badUtf8Dir, join(dir, "bad-utf8-out")], {
+        encoding: "utf8",
+        env: cLocaleEnv,
+      });
+      expect(badUtf8Run.status, badUtf8Run.stderr).toBe(0);
+      expect(badUtf8Run.stdout).toContain("SYSTEM_EXIT:");
+      expect(badUtf8Run.stdout).toContain(join(badUtf8Dir, "project.yaml"));
+
+      // Valid non-ASCII UTF-8 project file loads cleanly even under the C locale.
+      const utf8Dir = join(dir, "utf8");
+      mkdirSync(utf8Dir, { recursive: true });
+      writeFileSync(join(utf8Dir, "project.yaml"), 'id: p\nversion: 1\ncaption: "café — lantern"\n', "utf8");
+      const utf8Run = spawnSync("python3", ["-c", runner, script, utf8Dir, join(dir, "utf8-out")], {
+        encoding: "utf8",
+        env: cLocaleEnv,
+      });
+      expect(utf8Run.status, utf8Run.stderr).toBe(0);
+      expect(utf8Run.stdout.trim()).toBe("OK");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

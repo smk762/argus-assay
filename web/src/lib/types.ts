@@ -17,6 +17,7 @@ export type {
   PublishResult,
   Ref,
   Review,
+  ReviewRequest,
   SampleItem,
   SampleJob,
   SampleJobList,

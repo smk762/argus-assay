@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 
 import { CatalogueBadge, DocLink, Hash, INPUT, PageLoading, PageTitle, useLoad } from "@/components/bits";
 import { useMint } from "@/components/MintProvider";
@@ -36,6 +36,7 @@ import {
 import { readReviewer, saveReviewer } from "@/lib/reviewer";
 import { catalogueAction, samplingText } from "@/lib/status";
 import { when } from "@/lib/time";
+import { onTokenChange } from "@/lib/token";
 import type { FrameInfo, ProjectChecks, ProjectDetail, ProjectFile } from "@/lib/types";
 
 /** Why the moderator's controls are off here, or null. */
@@ -517,7 +518,9 @@ function OwnFrames({ projectId, frames, error }: { projectId: string; frames: Fr
 
 function Detail() {
   const { id } = useParams<{ id: string }>();
-  const project = useLoad(() => getProject(id), [id]);
+  const [tokenEpoch, setTokenEpoch] = useState(0);
+  useEffect(() => onTokenChange(() => setTokenEpoch((n) => n + 1)), []);
+  const project = useLoad(() => getProject(id), [id, tokenEpoch]);
   const backgrounds = useLoad(() => getBackgrounds(id), [id]);
   const lists = useLoad(async () => {
     const [frames, templates] = await Promise.all([getFrames(), getTemplates()]);

@@ -1,6 +1,7 @@
 import { mintUrl } from "./config";
 import { staticDemo, tapeBase } from "./demo";
 import { DemoMint, type DemoResponse } from "./demoMint";
+import { wireAtLeast } from "./status";
 import { frameTapeDir, parseTape } from "./tape";
 import { getToken } from "./token";
 import type {
@@ -15,6 +16,7 @@ import type {
   BioInfo,
   FrameInfo,
   Health,
+  ReviewRequest,
   SampleJob,
   SampleJobList,
   SampleRequest,
@@ -75,9 +77,10 @@ let healthPinned = false;
  * capability that changed is seen (pack-argus-assay-4cae5e306c), and a failed read cannot ride on a stale
  * memo. A health a test supplied stands until the next read; a real write always reads it again.
  */
-async function requireCapability(capability: keyof Capabilities): Promise<void> {
+async function requireCapability(capability: keyof Capabilities): Promise<Health> {
   const health = healthPinned && healthMemo ? healthMemo : await getHealth();
   if (!health.capabilities[capability]) throw new CapabilityRefused(capability);
+  return health;
 }
 
 function headers(json: boolean, auth: boolean): HeadersInit {
@@ -113,9 +116,10 @@ function demoAnswer<T>({ status, body }: DemoResponse): T {
   return body as T;
 }
 
-async function getJson<T>(path: string): Promise<T> {
+async function getJson<T>(path: string, auth = false): Promise<T> {
   if (staticDemo()) return demoAnswer<T>((await demoMint()).get(path));
-  const response = await fetch(`${mintUrl()}${path}`);
+  const h = headers(false, auth);
+  const response = Object.keys(h).length ? await fetch(`${mintUrl()}${path}`, { headers: h }) : await fetch(`${mintUrl()}${path}`);
   if (!response.ok) throw new ApiError(await readError(response), response.status);
   return (await response.json()) as T;
 }
@@ -188,9 +192,23 @@ export async function createDraft(body: CreateDraft): Promise<DraftDetail> {
   return post("/drafts", body, true);
 }
 
-export async function moderatorReview(id: string, approve: boolean, by: string, note: string): Promise<DraftDetail> {
-  await requireCapability("moderate");
-  return post(`/drafts/${encodeURIComponent(id)}/review`, { role: "moderator", approve, by, note }, true);
+export async function moderatorReview(
+  id: string,
+  approve: boolean,
+  by: string,
+  note: string,
+  imageSha256?: string,
+): Promise<DraftDetail> {
+  const health = await requireCapability("moderate");
+  // Wire 1.23 adds optional ReviewRequest.image_sha256; older mints forbid extra fields (422).
+  const body: ReviewRequest = {
+    role: "moderator",
+    approve,
+    by,
+    note,
+    ...(imageSha256 && wireAtLeast(health.wire_version, 1, 23) ? { image_sha256: imageSha256 } : {}),
+  };
+  return post(`/drafts/${encodeURIComponent(id)}/review`, body, true);
 }
 
 export async function ownerChallenge(id: string, approve: boolean): Promise<Challenge> {
@@ -261,8 +279,8 @@ export async function decide(
   return post(`/${PLURAL[kind]}/${encodeURIComponent(id)}/${version}/review`, { decision, by }, true);
 }
 
-export const getProjects = (): Promise<ProjectList> => getJson("/projects");
-export const getProject = (id: string): Promise<ProjectDetail> => getJson(`/projects/${encodeURIComponent(id)}`);
+export const getProjects = (): Promise<ProjectList> => getJson("/projects", true);
+export const getProject = (id: string): Promise<ProjectDetail> => getJson(`/projects/${encodeURIComponent(id)}`, true);
 
 const projectFilePath = (project: string, kind: ProjectFile["kind"], item: string, version: number): string =>
   `/projects/${encodeURIComponent(project)}/files/${encodeURIComponent(kind)}/${encodeURIComponent(item)}/${version}`;

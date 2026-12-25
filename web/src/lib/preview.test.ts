@@ -233,11 +233,20 @@ describe("a numeric project field", () => {
       [width, "99999"],
       [backgrounds, "500"],
     ] as const) {
+      // pack-argus-assay-b3901faa35: restore valid values before each case so each bound is checked on its own.
+      await act(async () => {
+        setInputValue(steps, "25");
+        setInputValue(width, "1024");
+        setInputValue(backgrounds, "4");
+      });
+      expect(form.checkValidity(), `reset before ${input.id}=${bad}`).toBe(true);
       await act(async () => setInputValue(input, bad));
       await act(async () => {
         input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
       });
       expect(input.value, `${input.id}=${bad}`).toBe(bad);
+      expect(input.checkValidity(), `${input.id}=${bad}`).toBe(false);
+      expect(input.validationMessage, `${input.id}=${bad}`).not.toBe("");
       expect(form.checkValidity(), `${input.id}=${bad}`).toBe(false);
       await act(async () => {
         form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));

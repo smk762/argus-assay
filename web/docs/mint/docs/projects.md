@@ -78,16 +78,16 @@ A text file outside every repository, at `ARGUS_MINT_SPOILERS` (keep it `chmod 6
 
 Approving a project file is refused (409) while a spoiler rule matches it, or while any of its texts lacks a passing verdict. A text with no verdict that still holds is judged at approval, and the verdict is written into the file whether it passes or not. With no darkroom configured, a missing verdict can't be made, so such a file isn't approved; a file whose stored verdicts all hold and passed still can be.
 
-Teaser links are approved only when nothing in them is wrong (the problems above) and every line, identity and scene they name is approved.
+Teaser links are approved only when nothing in them is wrong (the problems above) and every line, identity, scene, pose and frame they name is approved, as drafting from them requires.
 
-An approved or retired file never changes: the author saves a new version.
+An approved or retired file never changes, except the server-written `guard` block (left out of the hash): a missing verdict is judged at approval and written into the file being approved. The author saves a new version for any other change.
 
 ## HTTP
 
 | Endpoint | Auth | |
 |---|---|---|
-| `GET /projects` | | `{projects: [{id, title, status}]}` |
-| `GET /projects/{id}` | | `{id, files, checks}`. Each file is `{kind, id, version, status, hash, file, doc}`; the teaser links are kind `teasers`. `checks.guard` holds the stored verdicts that still hold |
+| `GET /projects` | | `{projects: [{id, title, status}]}`. Without the moderator token, draft projects are left out |
+| `GET /projects/{id}` | | `{id, files, checks}`. Each file is `{kind, id, version, status, hash, file, doc}`; the teaser links are kind `teasers`. `checks.guard` holds the stored verdicts that still hold. Without the moderator token, draft files are left out, a consented reference's `subject` and `release_sha256` are omitted, and `checks.problems` is empty (bundle-wide problems and consent status stay with the moderator). The moderator token returns every file as stored |
 | `POST /projects/{id}/files/{kind}/{item}/{version}` | moderator | `{doc}` writes a draft `project`, `identity`, `scene`, `line`, `pose` or `teasers` (the links; `item` is the project's id). Leave out `status`, `approved_by`, `approved_at` and `guard`. SingGuard judges the texts first and its verdicts are saved with the file. Returns `{file, checks}`. A new project starts with `files/project/{id}/1` |
 | `POST /projects/{id}/files/{kind}/{item}/{version}/review` | moderator | `{decision: "approve" \| "retire", by}` |
 | `POST /projects/{id}/scenes/{scene}/{version}/backgrounds` | moderator | start a background job (202): the scene's set, with its `job` |
@@ -100,7 +100,7 @@ An approved or retired file never changes: the author saves a new version.
 | `GET /projects/{id}/identities/{identity}/{version}/training` | | the training record and each step's status |
 | `POST /projects/{id}/identities/{identity}/{version}/training/{step}` | moderator | start one training step (202) |
 | `GET /projects/{id}/identities/{identity}/{version}/training/candidates/{n}` | | a candidate's PNG |
-| `GET /posts/ready` | | approved teaser drafts to post ([below](#posting)) |
+| `GET /posts/ready` | poster or moderator | approved teaser drafts to post ([below](#posting)) |
 | `POST /drafts/{id}/posted` | poster or moderator | `{where, url, at, sha256}`: record a post |
 
 ## Backgrounds
@@ -192,7 +192,7 @@ What each outcome does:
 - **`below`** holds the draft, with the reason in `auto_check.held`. The moderator still decides.
 - **`uncalibrated`** records the score and says so, and holds nothing on it: the pilot sets `min_score` from these scores. It can't stand in for the moderator either, so with auto-moderation on the draft waits for a person.
 - **`skipped`**: a viewpoint identity has nobody painted in, so there's nothing to score, and that passes. An embodied identity with no `proof_export` yet (no LoRA has passed proof) has no references to score against, so it is held.
-- **`unavailable`**: proof didn't answer, answered 503 (its scorer isn't installed, or the GPU lease was refused), or isn't configured. **`error`**: proof refused the request (an unknown export, references that overlap the training images, a bad crop), or its answer can't be read. Both hold the draft: a teaser is never let through unchecked.
+- **`unavailable`**: proof didn't answer, answered 503 (its scorer isn't installed, the GPU lease was refused, or it listens off loopback with no API token of its own), or isn't configured. **`error`**: proof refused the request (an unknown export, references that overlap the training images, a bad crop, a missing or wrong `ARGUS_PROOF_API_TOKEN`), or its answer can't be read. Both hold the draft: a teaser is never let through unchecked.
 
 When proof was down, the moderator runs the check again with `POST /drafts/{id}/identity-check` (moderator token; a pending teaser only, 409 otherwise). It scores the same art against the same identity and scene files the draft was made from (409 if they've changed), and records auto-moderation's checks again; with auto-moderation on and every check passing, that records the moderator's approval. The route is a sub-resource of the draft like `/review` and `/edit`, named for the record it rewrites and for the `identity_check` capability. It reruns the check rather than being a special retry, so it works whatever the last outcome was.
 
@@ -249,7 +249,7 @@ training:
 | `candidates` | darkroom | `training.candidates` renders of the identity's `prompt` and `negative` on `training.model`, no LoRA, at `batch` priority. Candidate *n*'s seed is derived from the project, identity, version and *n*. A safety rejection is retried with the next derived seed, up to `max_attempts`, and every attempt is recorded; one refused every time is final. Refused (409) up front when darkroom's `/models` has no LoRA-free workflow for the checkpoint. A failed step keeps what rendered: running it again renders only the rest |
 | `select` | argus-curator | The candidates (and the identity's references not marked `held_out`, as anchors) are uploaded (`POST /upload`) and scanned with faces and MiVOLO on, anchored on those references (`POST /scan/folder`, `faces.reference_paths`). Curator's `face_source` filter (`POST /scan/{id}/select`) keeps one adult identity, one face per image, within 0.4 of it; pose and expression checks are off, since a training set wants variety. mint ranks the kept images by their distance, takes the closest `train + held_out`, and spreads `held_out` of them evenly through that ranking as references; the rest train. Curator exports both (`POST /export`, by `selection`) into the shared volume, and mint copies the training manifest into the proof export so proof's held-out check sees the training set. The identity's `held_out` references join proof's references. A sha256 check refuses any reference that is a training image |
 | `caption` | argus-lens | `POST /caption/batch` with the training images (never the references), `target_style` from `caption_style`, `target_backend` the project's family. mint takes each image's `training` caption (lens's sidecars hold its `identity` caption, the wrong one for a character LoRA), puts the trigger word first, and writes `<image>.txt` beside it |
-| `train` | argus-forge | Only a forge whose `/health` says `training: enabled` (the trusted GPU host). `POST /config` (kohya, the trigger, `collect_captions: false`, `dry_run: false`), then `POST /run`, polled through `GET /run/{id}`. The LoRA is the one forge reports on the succeeded run (`lora`: its `export_path` in the export and its `sha256`, read from the config the trainer ran); mint refuses it when forge reports none or the file hashes differently, then copies it into the LoRA directory as `mint/<name>.safetensors`. A forge from before that field (no `lora` key) falls back to `<export>/forge/kohya/output/<name>.safetensors`. A run an earlier try started is followed, not started again |
+| `train` | argus-forge | Only a forge whose `/health` says `training: enabled` (the trusted GPU host). `POST /config` (kohya, the trigger, `collect_captions: false`, `dry_run: false`), then `POST /run`, polled through `GET /run/{id}`. The LoRA is the one forge reports on the succeeded run (`lora`: its `export_path` in the export and its `sha256`, read from the config the trainer ran); mint refuses it when forge reports none or the file hashes differently, then copies it into the LoRA directory as `mint/<name>.safetensors`. A forge from before that field (no `lora` key) falls back to `<export>/forge/kohya/output/<name>.safetensors`: there is no forge sha256 to compare, so mint still refuses a path that leaves the export, checks the forged config and `output_name`, and records the file's own sha256. A run an earlier try started is followed, not started again |
 | `evaluate` | argus-proof | `POST /run/stream`: the LoRA on `training.model`, the trigger and the identity's prompt, `proof_seeds` seeds, against the proof export. Then `GET /report/{run}`. It **passes** when proof's verdict passed and isn't pending a person's ratings, `check_metric`'s mean was scored, and it is at least `min_score` when one is set. `likeness` carries no weight in proof's verdict, so a likeness identity needs a `min_score` to pass |
 | `pin` | | The report is read again, so ratings given in proof's review since count. Refused unless it passes, and unless `GET /report/{run}/manifest` names exactly the LoRA forge trained (name and sha256). Then a **draft** identity version (the next number) is saved with `lora` (and the trigger word), `proof_run` and `proof_export`, through the same checks as any save. The approved file trained from never changes |
 
@@ -277,7 +277,7 @@ argus-herald posts approved teasers; argus-mint never pushes to it. Herald, on a
 
 ### `GET /posts/ready`
 
-No auth (a read). Approved teaser drafts (`approved` or `published`), newest first by `created_at`, paged with `?limit=` (1–200, default 50) and `?offset=`; `?project=<id>` keeps one project's. A draft that already has posts stays listed, with `posted: true`, so a poster can skip it.
+The poster or moderator token. Approved teaser drafts (`approved` or `published`) that may be posted today, newest first by `created_at`, paged with `?limit=` (1–200, default 50) and `?offset=`; `?project=<id>` keeps one project's. A draft that already has posts stays listed, with `posted: true`, so a poster can skip it.
 
 ```json
 {
@@ -307,13 +307,13 @@ No auth (a read). Approved teaser drafts (`approved` or `published`), newest fir
 
 - `image_url` is relative to argus-mint's base URL. Its bytes hash to `image_sha256`, the image both reviewers approved. The PNG has no metadata chunks, so stripping metadata leaves the hash as it is.
 - `alt` is the teaser's alt text from the links; `quote` the line's published text as drawn; `attribution` and `label` what the project draws (`null` when it doesn't).
-- `current` is false for a draft made from another line, identity or scene than the current links name for that number (a newer draft supersedes it). Such a draft is still approved and still listed.
+- A draft is left out, posted or not, once it is made from another line, identity or scene than the current links name for that number (a newer draft supersedes it), once its project, line, identity, scene, pose or frame is retired, once `project.yaml` holds another version than it was made from, or while a spoiler rule matches its texts or those files. Each is checked on every request, so a rule or a retirement that comes after approval holds the draft. This route reads the spoiler file each time (503 if it can't be read); the other checks use the list read when the server started. `current` is therefore always true here.
 - `title` is the project's working title, as the draft was named with it (`<title> T<n>`).
 - `approved_at` is the last approval of the current image.
 
 ### `POST /drafts/{id}/posted`
 
-Auth: `Authorization: Bearer <ARGUS_MINT_POSTER_TOKEN>` (or the moderator token). The poster token is accepted here and nowhere else.
+Auth: `Authorization: Bearer <ARGUS_MINT_POSTER_TOKEN>` (or the moderator token). The poster token is accepted here and on `GET /posts/ready`.
 
 ```json
 {"where": "bluesky", "url": "https://bsky.app/profile/…/post/…", "at": "2026-11-18T09:30:00Z", "sha256": "9b1f…"}

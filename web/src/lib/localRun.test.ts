@@ -147,12 +147,17 @@ describe("running assay locally", () => {
       ["DRY_OUT=fixture"],
       ["DRY_OUT="],
       ["DRY_OUT=.record-dry web"],
+      ["DRY_OUT=.record-dry/sub"],
       ["TAPE_DIR=web/public/"],
+      ["TAPE_DIR=web/public/."],
+      ["TAPE_DIR=web/public/./tape"],
+      ["TAPE_DIR=web/public/a/b"],
+      ["TAPE_DIR=web/public/foo;bar"],
     ]) {
       const r = spawnSync("make", ["-f", makefilePath, "-n", "clean", ...args], { encoding: "utf8" });
       expect(r.status, args.join(" ")).not.toBe(0);
     }
-    for (const args of [["DRY_OUT=.record-dry"], ["DRY_OUT=.record-dry-2"]]) {
+    for (const args of [["DRY_OUT=.record-dry"], ["DRY_OUT=.record-dry-2"], ["TAPE_DIR=web/public/data-tape"]]) {
       const r = spawnSync("make", ["-f", makefilePath, "-n", "clean", ...args], { encoding: "utf8" });
       expect(r.status, args.join(" ")).toBe(0);
     }
@@ -221,5 +226,11 @@ describe("running assay locally", () => {
   it("does not turn the fixture mock on in the example env", () => {
     const env = readFileSync(new URL("../../../.env.example", import.meta.url), "utf8");
     expect(env).toMatch(/^COMPOSE_PROFILES=$/m);
+  });
+
+  // pack-argus-assay-10e0827a8d: empty MOCK_STEP_MS falls back to 1500 instead of passing an empty string through.
+  it("falls back to the default MOCK_STEP_MS when the variable is empty", () => {
+    expect(compose).toMatch(/- MOCK_STEP_MS=\$\{MOCK_STEP_MS:-1500\}/);
+    expect(compose).not.toMatch(/- MOCK_STEP_MS=\$\{MOCK_STEP_MS-1500\}/);
   });
 });

@@ -77,12 +77,23 @@ export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { health } = useMint();
   const incompatible = health && !wireCompatible(health.wire_version ?? "1.0", WIRE_MAJOR);
+  // A docs page is left by a full page load too. After a client navigation away from it, Back would render its
+  // article on the client, and the static demo's Trusted Types refuse that innerHTML: the page threw instead (#110).
+  const onDocs = pathname.startsWith("/docs");
+  const plain = (href: string) => (staticDemo() && href !== "/" ? `${href}/` : href);
   return (
     <div className="mx-auto flex min-h-dvh max-w-[1500px] flex-col">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-base-600/60 px-4 py-3 sm:px-6">
-        <Link href="/" className="font-display text-subheading font-semibold text-text-primary">
-          Argus Assay
-        </Link>
+        {onDocs ? (
+          // eslint-disable-next-line @next/next/no-html-link-for-pages -- a full page load on purpose (onDocs, above)
+          <a href="/" className="font-display text-subheading font-semibold text-text-primary">
+            Argus Assay
+          </a>
+        ) : (
+          <Link href="/" className="font-display text-subheading font-semibold text-text-primary">
+            Argus Assay
+          </Link>
+        )}
         <span className="hidden text-caption text-text-muted md:inline">
           review for{" "}
           <a href="https://github.com/smk762/argus-mint" className="underline decoration-base-600 underline-offset-2 hover:text-text-secondary">
@@ -93,8 +104,8 @@ export function Shell({ children }: { children: ReactNode }) {
           {NAV.map((item) => {
             const active = item.match(pathname);
             const className = `rounded-md px-2.5 py-1.5 text-small ${active ? "bg-base-700 text-text-primary" : "text-text-secondary hover:bg-base-700 hover:text-text-primary"}`;
-            return "reload" in item ? (
-              <a key={item.href} href={pagePath("")} aria-current={active ? "page" : undefined} className={className}>
+            return "reload" in item || onDocs ? (
+              <a key={item.href} href={"reload" in item ? pagePath("") : plain(item.href)} aria-current={active ? "page" : undefined} className={className}>
                 {item.label}
               </a>
             ) : (

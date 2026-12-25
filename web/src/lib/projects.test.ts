@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   currentVerdicts,
+  editorChoices,
   fileLabel,
   filesOf,
+  groupFrames,
   identityVoices,
   isId,
   knownVoices,
@@ -17,9 +19,10 @@ import {
   saveTarget,
   spoilerText,
   storedVerdicts,
+  withProvenanceKind,
   teaserOrder,
 } from "./projects";
-import type { ProjectDetail, ProjectFile } from "./types";
+import type { FrameInfo, ProjectDetail, ProjectFile } from "./types";
 
 const file = (kind: ProjectFile["kind"], id: string, version: number, status: ProjectFile["status"], doc: Record<string, unknown> = {}): ProjectFile => ({
   kind,
@@ -121,5 +124,63 @@ describe("references and teaser numbers", () => {
     expect(nextTeaser({})).toBe("T1");
     expect(nextTeaser({ T1: 1, T3: 1 })).toBe("T2");
     expect(teaserOrder({ T10: 1, T2: 1, T1: 1 })).toEqual(["T1", "T2", "T10"]);
+  });
+});
+
+describe("a project's frames, grouped as GET /frames labels them", () => {
+  const frame = (id: string, project?: string | null): FrameInfo =>
+    ({ file: `${id}.yaml`, hash: "h", width: 1, height: 1, project, frame: { id, version: 1, status: "draft", overlay: "o.png", texts: {}, window: { x: 0, y: 0, width: 1, height: 1 } } }) as FrameInfo;
+  const frames = [frame("card-green"), frame("example-teaser", null), frame("example-teasers/harbour-feed", "example-teasers"), frame("other/cam", "other")];
+
+  it("puts the project's own apart from the global ones, and leaves another project's out", () => {
+    const g = groupFrames(frames, "example-teasers");
+    expect(g.own.map((f) => f.frame.id)).toEqual(["example-teasers/harbour-feed"]);
+    expect(g.global.map((f) => f.frame.id)).toEqual(["card-green", "example-teaser"]);
+    expect(g.other).toEqual([]);
+  });
+
+  it("keeps another project's frame only where the file already names it, so it can be seen and taken out", () => {
+    expect(groupFrames(frames, "example-teasers", [null, { id: "other/cam", version: 1 }]).other.map((f) => f.frame.id)).toEqual(["other/cam"]);
+    expect(groupFrames(frames, "other").own.map((f) => f.frame.id)).toEqual(["other/cam"]);
+  });
+
+  it("round-trips a two-part id through a picker's value", () => {
+    expect(parseRef(refValue({ id: "example-teasers/harbour-feed", version: 2 }))).toEqual({ id: "example-teasers/harbour-feed", version: 2 });
+  });
+});
+
+// pack-argus-assay-fd49ac6b09: the editor hides the subject and release hash once the kind isn't consented.
+describe("withProvenanceKind", () => {
+  const consented = { kind: "consented", source: "studio shoot", license: "release", subject: "A. Person", release_sha256: "a".repeat(64) };
+
+  it("drops the subject and the release when the kind moves off consented", () => {
+    const next = withProvenanceKind(consented, "stock");
+    expect(next).toEqual({ kind: "stock", source: "studio shoot", license: "release" });
+    expect("subject" in next || "release_sha256" in next).toBe(false);
+    expect(consented.subject, "the old provenance is left alone").toBe("A. Person");
+  });
+
+  it("keeps them while the kind is consented, and starts a missing provenance", () => {
+    expect(withProvenanceKind(consented, "consented")).toEqual(consented);
+    expect(withProvenanceKind(undefined, "synthetic")).toEqual({ kind: "synthetic", source: "" });
+  });
+});
+
+// pack-argus-assay-2525306a9e: an editor doesn't open on an empty background list while the backgrounds load or fail.
+describe("editorChoices", () => {
+  const lists = { data: { frames: [], templates: [] }, error: null };
+  const sets = [{ scene: "lamp-room" }];
+  it("is null until the backgrounds have loaded, and while they can't be read", () => {
+    expect(editorChoices(lists, { data: null, error: null })).toEqual({ data: null, error: null });
+    expect(editorChoices(lists, { data: null, error: "HTTP 500" })).toEqual({ data: null, error: "The editors need the project's backgrounds: HTTP 500" });
+    // A reload that failed keeps the old list, which isn't to be saved from either.
+    expect(editorChoices(lists, { data: { sets }, error: "HTTP 500" }).data).toBeNull();
+  });
+  it("holds both lists once both have loaded", () => {
+    expect(editorChoices(lists, { data: { sets }, error: null })).toEqual({ data: { frames: [], templates: [], backgrounds: sets }, error: null });
+    expect(editorChoices({ data: null, error: "HTTP 502" }, { data: { sets }, error: null })).toEqual({
+      data: null,
+      error: "The editors need the frames and templates: HTTP 502",
+    });
   });
 });

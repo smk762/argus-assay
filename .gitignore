@@ -13,3 +13,6 @@ web/.wrangler/
 # make record-dry's output.
 .record-dry/
 .record-dry-tape/
+
+# A Bombadil run's trace and screenshots (web/bombadil/spec.ts).
+bombadil-output/

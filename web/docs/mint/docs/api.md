@@ -10,7 +10,7 @@ The request and response shapes are pinned in [schema/mint-wire.schema.json](htt
 |---|---|
 | anyone | reads, the frame layout and preview, owner challenges |
 | **moderator** | `Authorization: Bearer <ARGUS_MINT_MODERATOR_TOKEN>`. 403 if the server has no token set, 401 if it's wrong |
-| **poster** | `Authorization: Bearer <ARGUS_MINT_POSTER_TOKEN>` (argus-herald's). Accepted by `POST /drafts/{id}/posted` only, where the moderator token works too; every other route refuses it (401). It must differ from the moderator token |
+| **poster** | `Authorization: Bearer <ARGUS_MINT_POSTER_TOKEN>` (argus-herald's). Accepted by `GET /posts/ready` and `POST /drafts/{id}/posted`, where the moderator token works too; every other route refuses it (401). It must differ from the moderator token |
 | **owner** | a signed EIP-4361 challenge from the wallet the card is minted to (`message` + `signature` in the body). See [review.md](review.md) |
 
 Writes from a browser origin the server wasn't told about (`ARGUS_MINT_CORS_ORIGINS`) are refused, and with `ARGUS_MINT_READ_ONLY` every write is. Server-to-server calls send no `Origin` and are allowed.
@@ -33,7 +33,7 @@ Errors are JSON `{"detail": …}`. `detail` is usually a sentence; a failed rend
 
 | Endpoint | Returns |
 |---|---|
-| `GET /health` | `version`, `wire_version`, `read_only`, `network`, `chain_id`, `card`, `consumer`, `reviewers`, `siwe_domain`, `capabilities`, and `backends` (does darkroom, the writer and IPFS answer) |
+| `GET /health` | `version`, `wire_version`, `read_only`, `network`, `chain_id`, `card`, `consumer`, `reviewers`, `siwe_domain`, `capabilities`, and `backends` (does darkroom, the writer and IPFS answer). Since wire 1.18 the same body is argus-cortex's `ServiceHealth`: `service_version`, `status` (`ok`, or `degraded` when a configured backend doesn't answer; the route is 200 either way), `started_at`, `wire`, `checks` (one per configured backend), `build`, `peer`. `?checks=0` skips the checks |
 
 `capabilities` tells a UI which controls to enable:
 
@@ -73,7 +73,7 @@ See [catalogue.md](catalogue.md).
 
 ## Teaser projects
 
-See [projects.md](projects.md): `GET /projects`, `GET /projects/{id}`, `POST /projects/{id}/files/{kind}/{item}/{version}` (save a draft, teaser links included), and `POST /projects/{id}/files/{kind}/{item}/{version}/review`. Writes need the moderator token.
+See [projects.md](projects.md): `GET /projects`, `GET /projects/{id}`, `POST /projects/{id}/files/{kind}/{item}/{version}` (save a draft, teaser links included), and `POST /projects/{id}/files/{kind}/{item}/{version}/review`. Writes need the moderator token. `GET /projects/{id}` without that token leaves out drafts and consented-person provenance fields.
 
 Backgrounds and teaser drafts ([projects.md](projects.md#backgrounds)):
 
@@ -100,7 +100,7 @@ Posting ([projects.md](projects.md#posting)):
 
 | Endpoint | Auth | |
 |---|---|---|
-| `GET /posts/ready` | | `{items, total}`: approved teaser drafts, newest first; each `{id, project, title, number, status, current, created_at, approved_at, image_url, image_sha256, alt, quote, attribution, label, posted, posts}`. `?project=`, `?limit=`, `?offset=` |
+| `GET /posts/ready` | poster or moderator | `{items, total}`: approved teaser drafts, newest first, without those superseded, made from a retired file or held by a spoiler rule; each `{id, project, title, number, status, current, created_at, approved_at, image_url, image_sha256, alt, quote, attribution, label, posted, posts}`. `?project=`, `?limit=`, `?offset=` |
 | `POST /drafts/{id}/posted` | poster or moderator | `{where, url, at, sha256}`: 201 `{id, image_sha256, posts}` (200 for a post already recorded). 409 when `sha256` isn't the draft's image, or the draft isn't an approved teaser |
 
 ## Library
@@ -122,7 +122,7 @@ See [drafts.md](drafts.md) and [review.md](review.md).
 | `GET /drafts/{id}/art` | | the unframed render (PNG) |
 | `POST /drafts` | moderator | make a draft (201) |
 | `POST /drafts/{id}/challenge` | | the sign-in message for the owner's wallet |
-| `POST /drafts/{id}/review` | moderator or owner | record a decision |
+| `POST /drafts/{id}/review` | moderator or owner | record a decision; `image_sha256` names the image the reviewer was shown, and 409 if the card was redrawn since |
 | `POST /drafts/{id}/edit` | owner | change text or style; the card is redrawn and reviewed again |
 | `POST /drafts/{id}/publish` | moderator | pin and sign an approved draft, a card or a teaser |
 
@@ -145,7 +145,7 @@ See [drafts.md](drafts.md) and [review.md](review.md).
 ```
 
 - Give exactly one of `asset` (the asset id is keccak256 of its UTF-8) or `asset_id` (`0x` + 64 hex).
-- Instead of `variables`/`seed`/`model`, give `library: "<entry id>"` to use a pre-rendered portrait; its variables, seed and checkpoint apply.
+- Instead of `variables`/`seed`/`model`, give `library: "<entry id>"` to use a pre-rendered portrait; its variables, seed and checkpoint apply. `variables` and `model` may be left out or must match the entry; `seed` is ignored; `loras` must be empty.
 - Optional: `description` (default: the bio), `external_url`, `style`.
 - The template, frame and bio template are named by id and version, never by path, and must be approved.
 
@@ -153,7 +153,7 @@ Rendering can take a while: the request returns when the draft is made. If every
 
 ### `POST /drafts/{id}/challenge`
 
-`{"action": "review", "approve": true}` for a review, or `{"action": "edit", "edit": {name?, bio?, texts?, style?}}` for an edit. Returns `{message, nonce, expires_at}`. The message is valid for 10 minutes and works once. A review challenge needs the draft `pending` and awaiting the owner; an edit challenge needs it unpublished.
+`{"action": "review", "approve": true}` for a review, or `{"action": "edit", "edit": {name?, bio?, texts?, style?}}` for an edit. Returns `{message, nonce, expires_at}`. The message is valid for 10 minutes and works once. A review challenge needs the draft `pending` and awaiting the owner; an edit challenge needs an unpublished framed card (pending, rejected or approved). A published draft, a teaser, or an unframed card is 409.
 
 ### `POST /drafts/{id}/review`
 
@@ -161,7 +161,7 @@ Moderator: `{"role": "moderator", "approve": true, "by": "mod-1", "note": ""}` w
 
 ### `POST /drafts/{id}/edit`
 
-`{name?, bio?, texts?, style?, message, signature}`: the same fields the edit challenge was issued for. Works on a pending or rejected framed draft, not a published one. Returns the draft with its new image. See [customise.md](customise.md).
+`{name?, bio?, texts?, style?, message, signature}`: the same fields the edit challenge was issued for. Works on an unpublished framed card (pending, rejected or approved), never on a published one, a teaser, or an unframed card (409). Returns the draft with its new image. See [customise.md](customise.md).
 
 ### `POST /drafts/{id}/publish`
 

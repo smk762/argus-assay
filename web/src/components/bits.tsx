@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { docsUrl, type DocsTopic } from "@/lib/mintDocs";
 import { CATALOGUE_STATUS, DRAFT_STATUS, shortHash, type Tone } from "@/lib/status";
 import type { CatalogueStatus, DraftStatus } from "@/lib/types";
 
-import { Badge } from "./ui";
+import { Badge, Spinner } from "./ui";
 
 const TONE: Record<Tone, string> = {
   ok: "border-success/50 text-success",
@@ -19,7 +19,7 @@ const TONE: Record<Tone, string> = {
 export function DraftBadge({ status }: { status: DraftStatus }) {
   const s = DRAFT_STATUS[status];
   return (
-    <Badge className={TONE[s.tone]}>
+    <Badge status={status} className={TONE[s.tone]}>
       <span aria-hidden="true">{s.mark}</span>
       {s.label}
     </Badge>
@@ -29,7 +29,7 @@ export function DraftBadge({ status }: { status: DraftStatus }) {
 export function CatalogueBadge({ status }: { status: CatalogueStatus }) {
   const s = CATALOGUE_STATUS[status];
   return (
-    <Badge className={TONE[s.tone]}>
+    <Badge status={status} className={TONE[s.tone]}>
       <span aria-hidden="true">{s.mark}</span>
       {s.label}
     </Badge>
@@ -64,6 +64,19 @@ export function PageTitle({ children, aside }: { children: ReactNode; aside?: Re
   );
 }
 
+/**
+ * A page's heading over a spinner, for its loading render. The static export's HTML is that render, so
+ * without this the hosted demo's pages ship with no h1 (#77).
+ */
+export function PageLoading({ title }: { title: ReactNode }) {
+  return (
+    <>
+      <PageTitle>{title}</PageTitle>
+      <Spinner />
+    </>
+  );
+}
+
 const sameDeps = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
 
 /**
@@ -92,8 +105,9 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []): { data
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tick, ...deps]);
+  const reload = useCallback(() => setTick((t) => t + 1), []);
   const current = sameDeps(result.deps, deps);
-  return { data: current ? result.data : null, error: current ? result.error : null, reload: () => setTick((t) => t + 1) };
+  return { data: current ? result.data : null, error: current ? result.error : null, reload };
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {

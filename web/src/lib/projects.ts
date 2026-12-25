@@ -7,7 +7,7 @@
  * (`status` on each file, `checks` on the project). These helpers only group, label and look up what it
  * sent, and build the body of a save from an editor's fields.
  */
-import type { ProjectChecks, ProjectDetail, ProjectFile, Ref, TextCheck } from "./types";
+import type { FrameInfo, ProjectChecks, ProjectDetail, ProjectFile, Ref, TextCheck } from "./types";
 
 export type ProjectKind = ProjectFile["kind"];
 
@@ -17,8 +17,17 @@ export const PROJECT_KINDS: readonly { kind: ProjectKind; title: string; one: st
   { kind: "identity", title: "Identities", one: "identity" },
   { kind: "scene", title: "Scenes", one: "scene" },
   { kind: "line", title: "Lines", one: "line" },
+  { kind: "pose", title: "Poses", one: "pose" },
   { kind: "teasers", title: "Teaser links", one: "teaser links" },
 ];
+
+/**
+ * Kinds assay's editors don't write, with where they come from. A pose is one person's 133 keypoints from argus-puppet,
+ * written by `argus-mint teasers pose` (wire 1.19, docs/mint/docs/projects.md "Poses"): reviewed here, never typed.
+ */
+export const WRITTEN_ELSEWHERE: Partial<Record<ProjectKind, string>> = {
+  pose: "A pose is written by argus-mint teasers pose, from argus-puppet's keypoints; it is reviewed here.",
+};
 
 /** Kinds whose id is the project's own (one `project.yaml`; `teasers/<project>-v<n>.json`). */
 export const OWN_ID: readonly ProjectKind[] = ["project", "teasers"];
@@ -56,6 +65,19 @@ export interface Provenance {
   subject?: string;
   release_sha256?: string | null;
   generator?: { model?: string; seed?: number; prompt?: string; [k: string]: unknown } | null;
+}
+
+/**
+ * A reference's provenance with its kind changed. Only a consented kind carries a release: moving off it drops the
+ * subject (a real person) and the release hash, whose fields the editor then hides, so they are not saved unseen.
+ */
+export function withProvenanceKind(p: Provenance | undefined, kind: string): Provenance {
+  const next: Provenance = { ...(p ?? { source: "" }), kind };
+  if (kind !== "consented") {
+    delete next.subject;
+    delete next.release_sha256;
+  }
+  return next;
 }
 
 /** Written by argus-mint alone: a saved document may not carry them. */
@@ -170,6 +192,24 @@ export interface TeaserLink {
   frame: Ref;
   alt: string;
   background?: string | null;
+  /** The reviewed pose an embodied figure is painted in (wire 1.19); none: the model's own stance. */
+  pose?: Ref | null;
+}
+
+/** `poses/<id>-v<n>.json` (wire 1.19): how one figure's body is held, as keypoints in a `width` x `height` frame. */
+export interface PoseDoc extends Reviewed {
+  project: string;
+  description: string;
+  source: string;
+  source_sha256?: string | null;
+  width: number;
+  height: number;
+  keypoints: [number, number, number][];
+  strength?: number;
+  hands?: boolean;
+  face?: boolean;
+  fit?: "contain" | "cover" | "skeleton";
+  controlnet?: string | null;
 }
 
 export interface TeasersDoc extends Reviewed {
@@ -182,6 +222,7 @@ export interface DocOf {
   identity: IdentityDoc;
   scene: SceneDoc;
   line: LineDoc;
+  pose: PoseDoc;
   teasers: TeasersDoc;
 }
 
@@ -231,6 +272,30 @@ export const VERDICT = {
 /** The files of a kind as options for a reference, by id and version, as argus-mint sent them. */
 export const refOptions = (detail: ProjectDetail, kind: ProjectKind): { ref: Ref; status: ProjectFile["status"] }[] =>
   filesOf(detail, kind).map((f) => ({ ref: { id: f.id, version: f.version }, status: f.status }));
+
+export interface FrameGroups {
+  /** The project's own frames (`<project>/<name>`). */
+  own: FrameInfo[];
+  /** Global frames, any project's to use. */
+  global: FrameInfo[];
+  /** Another project's frames, only those `keep` already names: argus-mint reports each as a problem. */
+  other: FrameInfo[];
+}
+
+/**
+ * The frames a project's editors offer, grouped by the `project` argus-mint gives each in `GET /frames` (wire 1.16;
+ * null or absent for a global frame). A project uses global frames and its own, never another project's, so another
+ * project's frame is offered only when the file already names it (`keep`), so it can be seen and taken out.
+ */
+export function groupFrames(frames: FrameInfo[], projectId: string, keep: (Ref | null | undefined)[] = []): FrameGroups {
+  const groups: FrameGroups = { own: [], global: [], other: [] };
+  for (const f of frames) {
+    if (f.project == null) groups.global.push(f);
+    else if (f.project === projectId) groups.own.push(f);
+    else if (keep.some((r) => sameRef(r, f.frame))) groups.other.push(f);
+  }
+  return groups;
+}
 
 export const sameRef = (a: Ref | null | undefined, b: Ref | null | undefined): boolean => Boolean(a && b && a.id === b.id && a.version === b.version);
 export const refValue = (r: Ref | null | undefined): string => (r ? `${r.id}@${r.version}` : "");
@@ -298,3 +363,21 @@ export function nextTeaser(teasers: Record<string, unknown>): string {
 /** Teaser numbers in order: T2 before T10. */
 export const teaserOrder = (teasers: Record<string, unknown>): string[] =>
   Object.keys(teasers).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)) || a.localeCompare(b));
+
+/**
+ * What the file editors choose from: the frames and templates, with the project's background sets
+ * (pack-argus-assay-2525306a9e). Null until both have loaded, and while the backgrounds can't be read, so an editor
+ * never opens on an empty background list it would save from. `error` says which list is missing.
+ */
+export function editorChoices<L extends object, S>(
+  lists: { data: L | null; error: string | null },
+  backgrounds: { data: { sets: S[] } | null; error: string | null },
+): { data: (L & { backgrounds: S[] }) | null; error: string | null } {
+  const error = lists.error
+    ? `The editors need the frames and templates: ${lists.error}`
+    : backgrounds.error
+      ? `The editors need the project's backgrounds: ${backgrounds.error}`
+      : null;
+  const data = lists.data && backgrounds.data && !backgrounds.error ? { ...lists.data, backgrounds: backgrounds.data.sets } : null;
+  return { data, error };
+}

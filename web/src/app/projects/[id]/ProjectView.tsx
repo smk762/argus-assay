@@ -2,36 +2,42 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 
-import { CatalogueBadge, DocLink, Hash, INPUT, PageTitle, useLoad } from "@/components/bits";
+import { CatalogueBadge, DocLink, Hash, INPUT, PageLoading, PageTitle, useLoad } from "@/components/bits";
 import { useMint } from "@/components/MintProvider";
 import { BackgroundsSection } from "@/components/Backgrounds";
 import { FileEditor, type Choices } from "@/components/ProjectEditors";
 import { TrainingPanel } from "@/components/Training";
 import { Button, Card, Kv, Notice, SectionTitle, Spinner } from "@/components/ui";
-import { getBackgrounds, getFrames, getProject, getTemplates, reviewProjectFile } from "@/lib/api";
+import { getBackgrounds, getFrames, getProject, getTemplates, ReviewedContentChanged, reviewProjectFile } from "@/lib/api";
+import { catalogueHref } from "@/lib/catalogueRoute";
 import { staticDemo } from "@/lib/demo";
 import {
   currentVerdicts,
   docOf,
+  editorChoices,
   fileKey,
   filesOf,
+  groupFrames,
   PRESENCE_TEXT,
   PROJECT_KINDS,
   PROVENANCE_TEXT,
   projectFile,
   refText,
+  refValue,
   spoilerText,
   storedVerdicts,
   teaserOrder,
   VERDICT,
+  WRITTEN_ELSEWHERE,
   type ProjectKind,
 } from "@/lib/projects";
 import { readReviewer, saveReviewer } from "@/lib/reviewer";
 import { catalogueAction, samplingText } from "@/lib/status";
 import { when } from "@/lib/time";
-import type { ProjectChecks, ProjectDetail, ProjectFile } from "@/lib/types";
+import { onTokenChange } from "@/lib/token";
+import type { FrameInfo, ProjectChecks, ProjectDetail, ProjectFile } from "@/lib/types";
 
 /** Why the moderator's controls are off here, or null. */
 function useAuthoring(): string | null {
@@ -113,8 +119,9 @@ function Verdicts({ file, checks }: { file: ProjectFile; checks: ProjectChecks }
           </tr>
         </thead>
         <tbody>
-          {stored.map((v) => (
-            <tr key={`${v.field}:${v.sha256}:${v.policy}`} className="border-t border-base-600/40 align-top">
+          {stored.map((v, i) => (
+            // A file may hold two verdicts on one text under one policy (a re-check): the position tells them apart.
+            <tr key={`${i}:${v.field}:${v.sha256}:${v.policy}`} className="border-t border-base-600/40 align-top">
               <td className="py-1 pr-3 font-mono">{v.field}</td>
               <td className="py-1 pr-3">
                 <Verdict passed={v.passed} />
@@ -244,6 +251,27 @@ function DocBody({ file, detail }: { file: ProjectFile; detail: ProjectDetail })
       </>
     );
   }
+  if (file.kind === "pose") {
+    const d = docOf(file as ProjectFile & { kind: "pose" });
+    return (
+      <>
+        <Text label="Description" value={d.description} />
+        <dl>
+          <Kv label="Source">{d.source}</Kv>
+          <Kv label="Source image">{d.source_sha256 ? <Hash value={d.source_sha256} /> : "not recorded"}</Kv>
+          <Kv label="Keypoints">
+            {d.keypoints?.length ?? 0}, in a {d.width}x{d.height} frame
+          </Kv>
+          <Kv label="Fitted to the figure's area">{d.fit ?? "skeleton"}</Kv>
+          <Kv label="Hands, face">
+            {d.hands === false ? "no hands" : "hands"}, {d.face === false ? "no face" : "face"}
+          </Kv>
+          <Kv label="ControlNet strength">{d.strength ?? 0.8}</Kv>
+          <Kv label="ControlNet">{d.controlnet ?? "darkroom's default"}</Kv>
+        </dl>
+      </>
+    );
+  }
   const d = docOf(file as ProjectFile & { kind: "teasers" });
   const line = (id: string, version: number) => filesOf(detail, "line").find((f) => f.id === id && f.version === version);
   const order = teaserOrder(d.teasers ?? {});
@@ -263,6 +291,7 @@ function DocBody({ file, detail }: { file: ProjectFile; detail: ProjectDetail })
               <Kv label="Identity">{refText(t.identity)}</Kv>
               <Kv label="Scene">{refText(t.scene)}</Kv>
               <Kv label="Frame">{refText(t.frame)}</Kv>
+              <Kv label="Pose">{t.pose ? refText(t.pose) : "none: the model's own stance"}</Kv>
               <Kv label="Background">{t.background ? <a href={`#bg-${t.background}`} className="underline decoration-base-600 underline-offset-2">{t.background}</a> : "not chosen yet"}</Kv>
             </dl>
             <Text label="Alt text" value={t.alt} />
@@ -293,10 +322,12 @@ function Decision({ projectId, file, off, onDone }: { projectId: string; file: P
             setError(null);
             try {
               saveReviewer(by.trim());
-              await reviewProjectFile(projectId, file.kind, file.id, file.version, action, by.trim());
+              await reviewProjectFile(projectId, file.kind, file.id, file.version, action, by.trim(), file.hash);
               onDone();
             } catch (e) {
-              setError(e instanceof Error ? e.message : String(e));
+              // A file saved since the page loaded is stopped here, before argus-mint is asked.
+              if (e instanceof ReviewedContentChanged) setError(e.message);
+              else setError(`argus-mint refused: ${e instanceof Error ? e.message : String(e)}`);
             } finally {
               setBusy(false);
             }
@@ -308,7 +339,7 @@ function Decision({ projectId, file, off, onDone }: { projectId: string; file: P
       </div>
       {error ? (
         <Notice tone="error" className="mt-2">
-          argus-mint refused: {error}
+          {error}
         </Notice>
       ) : null}
     </div>
@@ -365,7 +396,9 @@ function FileCard({
       </details>
       <div className="flex flex-wrap items-start gap-3 border-t border-base-600/40 pt-3">
         <Decision projectId={projectId} file={file} off={off} onDone={reload} />
-        {!editing ? (
+        {WRITTEN_ELSEWHERE[file.kind] ? (
+          <p className="text-small text-text-muted">{WRITTEN_ELSEWHERE[file.kind]}</p>
+        ) : !editing ? (
           <Button small disabled={Boolean(off) || !choices} onClick={() => setEditing(true)} title={off ?? undefined}>
             {file.status === "draft" ? "Edit" : "Edit as a new version"}
           </Button>
@@ -411,8 +444,8 @@ function KindSection({
 }) {
   const [adding, setAdding] = useState(false);
   const files = filesOf(detail, kind);
-  // One project.yaml: the project file is edited, never added beside.
-  const canAdd = kind !== "project";
+  // One project.yaml: the project file is edited, never added beside. A pose isn't written here (WRITTEN_ELSEWHERE).
+  const canAdd = kind !== "project" && !WRITTEN_ELSEWHERE[kind];
   return (
     <section id={`kind-${kind}`} aria-labelledby={`kind-${kind}-title`} className="scroll-mt-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -439,6 +472,7 @@ function KindSection({
           onCancel={() => setAdding(false)}
         />
       ) : null}
+      {WRITTEN_ELSEWHERE[kind] && files.length === 0 ? <p className="text-small text-text-muted">{WRITTEN_ELSEWHERE[kind]}</p> : null}
       {files.length === 0 ? <p className="text-small text-text-muted">None yet.</p> : null}
       {files.map((f) => (
         <FileCard key={fileKey(f)} projectId={projectId} file={f} detail={detail} choices={choices} off={off} reload={reload} />
@@ -447,18 +481,55 @@ function KindSection({
   );
 }
 
+/**
+ * The project's own frames (`<project>/<name>`), as `GET /frames` labels them (`project`, wire 1.16). They are
+ * reviewed like any frame, on their catalogue pages; the project file's "Frames" names the ones teasers may use.
+ */
+function OwnFrames({ projectId, frames, error }: { projectId: string; frames: FrameInfo[] | null; error: string | null }) {
+  const own = frames ? groupFrames(frames, projectId).own : [];
+  return (
+    <section id="frames" className="scroll-mt-4">
+      <SectionTitle className="mb-2">This project&apos;s own frames</SectionTitle>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {!frames && !error ? <Spinner /> : null}
+      {frames && own.length === 0 ? <p className="text-small text-text-muted">None: its teasers use global frames.</p> : null}
+      {own.length ? (
+        <ul className="space-y-2">
+          {own.map((f) => (
+            <li key={refValue(f.frame)}>
+              <Card>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <Link href={catalogueHref("frame", f.frame.id, f.frame.version)} className="font-mono text-small underline decoration-base-600 underline-offset-2">
+                    {refText(f.frame)}
+                  </Link>
+                  <CatalogueBadge status={f.frame.status} />
+                  <Hash value={f.hash} />
+                  <span className="text-caption text-text-muted">{f.file}</span>
+                  {f.frame.effects?.length ? <span className="text-caption text-text-muted">{f.frame.effects.length} effect(s) on the art</span> : null}
+                </div>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
 function Detail() {
   const { id } = useParams<{ id: string }>();
-  const project = useLoad(() => getProject(id), [id]);
+  const [tokenEpoch, setTokenEpoch] = useState(0);
+  useEffect(() => onTokenChange(() => setTokenEpoch((n) => n + 1)), []);
+  const project = useLoad(() => getProject(id), [id, tokenEpoch]);
   const backgrounds = useLoad(() => getBackgrounds(id), [id]);
   const lists = useLoad(async () => {
     const [frames, templates] = await Promise.all([getFrames(), getTemplates()]);
     return { frames, templates };
   });
-  const choices = { data: lists.data ? ({ ...lists.data, backgrounds: backgrounds.data?.sets ?? [] } satisfies Choices) : null, error: lists.error };
+  const choices: { data: Choices | null; error: string | null } = editorChoices(lists, backgrounds);
   const off = useAuthoring();
   if (project.error) return <Notice tone="error">{project.error}</Notice>;
-  if (!project.data) return <Spinner />;
+  if (!project.data) return <PageLoading title="Teaser project" />;
   const detail = project.data;
   const own = projectFile(detail);
   const title = own ? String(own.doc.title ?? id) : id;
@@ -497,6 +568,9 @@ function Detail() {
             {label} ({filesOf(detail, kind).length})
           </a>
         ))}
+        <a href="#frames" className="rounded-md px-2.5 py-1.5 text-small text-text-secondary hover:bg-base-700 hover:text-text-primary">
+          Frames
+        </a>
         <a href="#backgrounds" className="rounded-md px-2.5 py-1.5 text-small text-text-secondary hover:bg-base-700 hover:text-text-primary">
           Backgrounds
         </a>
@@ -506,16 +580,17 @@ function Detail() {
         {PROJECT_KINDS.map(({ kind, title: label, one }) => (
           <KindSection key={kind} projectId={id} kind={kind} title={label} one={one} detail={detail} choices={choices.data} off={off} reload={project.reload} />
         ))}
+        <OwnFrames projectId={id} frames={lists.data?.frames ?? null} error={lists.error} />
         <BackgroundsSection projectId={id} detail={detail} list={backgrounds.data} error={backgrounds.error} reload={backgrounds.reload} />
       </div>
-      {choices.error ? <Notice tone="error">The editors need the frames and templates: {choices.error}</Notice> : null}
+      {choices.error ? <Notice tone="error">{choices.error}</Notice> : null}
     </>
   );
 }
 
 export default function ProjectView() {
   return (
-    <Suspense fallback={<Spinner />}>
+    <Suspense fallback={<PageLoading title="Teaser project" />}>
       <Detail />
     </Suspense>
   );

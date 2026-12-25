@@ -59,7 +59,9 @@ What this UI needs live, what its mock or recording stands in for, and the no-GP
 
 ```bash
 make install
-make mock      # a stand-in argus-mint on :8108, from the recorded fixture (no GPU, darkroom, IPFS or wallet)
+make mock      # a stand-in argus-mint on 127.0.0.1:8108, from the recorded fixture (no GPU, darkroom, IPFS or wallet;
+               # it checks no token, so MOCK_HOST and MOCK_ORIGINS widen it only on purpose; a write is taken only as
+               # JSON from one of MOCK_ORIGINS, so a script or curl sends -H "Origin: http://localhost:3108")
 make dev       # assay on http://localhost:3108
 ```
 
@@ -74,17 +76,34 @@ cd web && NEXT_PUBLIC_MINT_URL=/mint ASSAY_MINT_PROXY=http://127.0.0.1:8108 npm 
 ASSAY_MINT_PROXY=http://127.0.0.1:8108 npx next start -H 0.0.0.0 -p 3108
 ```
 
-Add assay's LAN origin (e.g. `http://<LAN_HOST>:3108`; the real host/IP is in the local `.env`) to `ARGUS_MINT_CORS_ORIGINS`, and set `ARGUS_MINT_SIWE_DOMAIN` to its host (`<LAN_HOST>:3108`). Some wallets only sign on `localhost` or HTTPS origins.
+Add assay's LAN origin (e.g. `http://<LAN_HOST>:3108`; the real host/IP is in the local `.env`) to `ARGUS_MINT_CORS_ORIGINS` (or to `MOCK_ORIGINS`, against the mock), and set `ARGUS_MINT_SIWE_DOMAIN` to its host (`<LAN_HOST>:3108`). Some wallets only sign on `localhost` or HTTPS origins.
 
-**`make dev` from another machine.** `next dev` refuses its own assets to any host but localhost. Name the address you open it as in `ASSAY_DEV_ORIGINS` (comma-separated, e.g. `ASSAY_DEV_ORIGINS=<LAN_HOST> make dev`). The production build above doesn't need it.
+**HTTPS on the LAN, for wallets that want it.** Put a TLS proxy in front of the build above; Caddy's internal CA is enough on a LAN. With assay on `127.0.0.1:3108`:
 
-In docker: `docker compose up` (with `COMPOSE_PROFILES=mock` from `.env.example` for the mock).
+```
+https://<LAN_HOST>:3443 {
+	tls internal
+	reverse_proxy 127.0.0.1:3108
+}
+```
+
+Then the page's origin is `https://<LAN_HOST>:3443`: list that in `ARGUS_MINT_CORS_ORIGINS` and set `ARGUS_MINT_SIWE_DOMAIN=<LAN_HOST>:3443` (host and port, no scheme). A browser that hasn't trusted Caddy's root certificate shows a warning before the page loads; trust it (`caddy trust`, or import its root into the browser) for a clean demo.
+
+**When the owner can't sign.** argus-mint checks the signed message on the server: it must be the challenge it issued for that draft, action and image, its domain must be `ARGUS_MINT_SIWE_DOMAIN`, its nonce works once and it expires after ten minutes, and the signer must be the card's owner. What argus-mint can't see is which page asked for the signature, so that check is the wallet's: it compares the sign-in's domain with the page's host and warns or refuses when they differ. A refused sign-in shows the wallet's own error, and when the two hosts differ assay adds which domain the sign-in named and the `ARGUS_MINT_SIWE_DOMAIN` value the page needs.
+
+Making a draft takes as long as darkroom's render and the bio (half a minute to a few minutes). The `/mint` proxy waits up to 10 minutes for argus-mint, longer than Next's 30-second default.
+
+**`make dev` from another machine.** `next dev` refuses its own assets to any host but localhost. It listens on loopback unless `DEV_HOST` says otherwise, so set `DEV_HOST=0.0.0.0` too, and name the address you open it as in `ASSAY_DEV_ORIGINS` (comma-separated, e.g. `DEV_HOST=0.0.0.0 ASSAY_DEV_ORIGINS=<LAN_HOST> make dev`). The production build above doesn't need it.
+
+In docker: `docker compose --profile mock up` for the fixture mock (`COMPOSE_PROFILES` is empty in `.env.example`, so a copied env does not approve against the tape). It publishes assay on the host's loopback; `WEB_HOST=0.0.0.0` opens it to the LAN, and with the mock behind it anyone there can approve and pin without a token, so do that only on a network you trust.
 
 ### Hosted demo (static)
 
 ```bash
 make pages     # the fixture as a data tape, exported to web/out/: pure static files, a hash CSP on every page
 ```
+
+`.github/workflows/pages.yml` deploys it to Cloudflare Pages: a `v*` release tag deploys production (assay.dragonhound.dev), and every `dev` commit that passes CI deploys staging (`dev.argus-assay.pages.dev`, noindex). See [ADR-0010](docs/adr/0010-deploy-the-hosted-demo-through-argus-ci-and-production-from-release-tags.md).
 
 The static build (`ASSAY_STATIC=1`) needs no argus-mint. The page answers its own calls from the tape (`web/public/data-tape/`, made from `fixture/` by `scripts/make_tape.mjs`) in the browser:
 - Reviews, the owner's card editor, publishing (the recorded result) and catalogue decisions work, in the tab until reload.

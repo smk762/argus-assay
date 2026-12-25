@@ -15,6 +15,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+// A frame's id: a global frame's, or a project's own (`<project>/<name>`, wire 1.16), as argus-mint's FRAME_ID_PATTERN.
+const FRAME_ID = /^(?:[a-z0-9][a-z0-9-]{0,63}\/)?[a-z0-9][a-z0-9-]{0,63}$/;
 const TEASER = /^T[1-9][0-9]{0,4}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 const REVIEW_KEYS = ["status", "approved_by", "approved_at", "guard"];
@@ -23,8 +25,11 @@ const KINDS = {
   identity: { subdir: "identities", ext: "yaml" },
   scene: { subdir: "scenes", ext: "yaml" },
   line: { subdir: "lines", ext: "yaml" },
+  pose: { subdir: "poses", ext: "json" },
   teasers: { subdir: "teasers", ext: "json" },
 };
+/** A pose's keypoints: COCO-WholeBody, as argus-puppet reports one person (argus-mint POSE_KEYPOINTS). */
+const POSE_KEYPOINTS = 133;
 const ORDER = Object.keys(KINDS);
 const OWN_ID = ["project", "teasers"];
 
@@ -40,6 +45,10 @@ const FIELDS = {
     backgrounds: 3, character_area: null, max_attempts: 4,
   },
   line: { project: undefined, voice: undefined, text: undefined, published: null, source: undefined },
+  pose: {
+    project: undefined, description: undefined, source: undefined, source_sha256: null, width: undefined, height: undefined,
+    keypoints: undefined, strength: 0.8, hands: true, face: true, fit: "skeleton", controlnet: null,
+  },
   teasers: { project: undefined, teasers: {} },
 };
 
@@ -48,7 +57,10 @@ const repr = (v) => (typeof v === "string" ? `'${v}'` : JSON.stringify(v));
 const isObj = (v) => v != null && typeof v === "object" && !Array.isArray(v);
 const str = (v, min, max) => typeof v === "string" && v.length >= min && v.length <= max;
 const int = (v, min, max = Infinity) => Number.isInteger(v) && v >= min && v <= max;
-const isRef = (r) => isObj(r) && ID.test(r.id ?? "") && int(r.version, 1) && Object.keys(r).every((k) => k === "id" || k === "version");
+const isRef = (r, pattern = ID) => isObj(r) && pattern.test(r.id ?? "") && int(r.version, 1) && Object.keys(r).every((k) => k === "id" || k === "version");
+const isFrameRef = (r) => isRef(r, FRAME_ID);
+/** The project a frame belongs to (`<project>/<name>`), or null for a global frame. */
+const frameProject = (r) => (r.id.includes("/") ? r.id.split("/")[0] : null);
 const sameRef = (a, b) => Boolean(a && b && a.id === b.id && a.version === b.version);
 const refKey = (r) => `${r.id}@${r.version}`;
 /** A checkpoint's family: its top folder ("sdxl", "flux"), as argus-mint's templates.family(). */
@@ -65,7 +77,7 @@ function invalid(kind, d) {
     if (!str(d.title, 1, 120)) return "title is 1 to 120 characters";
     if (d.attribution !== null && !str(d.attribution, 0, 120)) return "attribution is up to 120 characters, or null";
     if (typeof d.generated_label !== "boolean") return "generated_label is true or false";
-    if (!Array.isArray(d.frames) || !d.frames.every(isRef)) return "frames are {id, version}";
+    if (!Array.isArray(d.frames) || !d.frames.every(isFrameRef)) return "frames are {id, version}";
     if (!str(d.policy, 1, 64) || !str(d.family, 1, 32)) return "policy and family are names";
   }
   if (kind === "identity") {
@@ -73,7 +85,7 @@ function invalid(kind, d) {
     if (!["embodied", "viewpoint"].includes(d.presence)) return "presence is embodied or viewpoint";
     if (!str(d.prompt, 0, 2000) || !str(d.negative, 0, 2000)) return "prompt and negative are up to 2000 characters";
     if (/[{}]/.test(d.prompt)) return "an identity's prompt is fixed text: no placeholders or braces";
-    if (d.frame !== null && !isRef(d.frame)) return "frame is {id, version}";
+    if (d.frame !== null && !isFrameRef(d.frame)) return "frame is {id, version}";
     if (d.presence === "embodied" && !d.prompt.trim()) return "an embodied identity needs a prompt describing them";
     if (d.presence === "embodied" && d.frame !== null) return "an embodied identity has no frame of its own (the teaser names one)";
     if (d.presence === "viewpoint" && d.frame === null) return "a viewpoint identity needs its frame";
@@ -110,15 +122,28 @@ function invalid(kind, d) {
     if (d.published !== null && !str(d.published, 1, 600)) return "published is 1 to 600 characters, or null";
     if (!str(d.source, 1, 200)) return "source is 1 to 200 characters";
   }
+  if (kind === "pose") {
+    if (!str(d.description, 1, 200) || !str(d.source, 1, 200)) return "description and source are 1 to 200 characters";
+    if (d.source_sha256 !== null && !HEX64.test(d.source_sha256 ?? "")) return "source_sha256 is 64 lower-case hex, or null";
+    if (!int(d.width, 1, 65535) || !int(d.height, 1, 65535)) return "width and height are 1 to 65535";
+    const point = (p) => Array.isArray(p) && p.length === 3 && p.every((x) => typeof x === "number" && Number.isFinite(x));
+    if (!Array.isArray(d.keypoints) || d.keypoints.length !== POSE_KEYPOINTS || !d.keypoints.every(point))
+      return `keypoints are ${POSE_KEYPOINTS} [x, y, score] triples`;
+    if (typeof d.strength !== "number" || !(d.strength > 0 && d.strength <= 2)) return "strength is above 0 and at most 2";
+    if (typeof d.hands !== "boolean" || typeof d.face !== "boolean") return "hands and face are true or false";
+    if (!["contain", "cover", "skeleton"].includes(d.fit)) return "fit is contain, cover or skeleton";
+    if (d.controlnet !== null && !str(d.controlnet, 1, 200)) return "controlnet is a model name, or null";
+  }
   if (kind === "teasers") {
     if (d.id !== d.project) return `teaser links take their project's id (${d.project}), not '${d.id}'`;
     if (!isObj(d.teasers)) return "teasers is an object";
     const bad = Object.keys(d.teasers).filter((k) => !TEASER.test(k));
     if (bad.length) return `teaser numbers are T1, T2…: ${bad.join(", ")}`;
     for (const t of Object.values(d.teasers)) {
-      if (!isObj(t) || !["line", "identity", "scene", "frame"].every((k) => isRef(t[k]))) return "a teaser names its line, identity, scene and frame by {id, version}";
+      if (!isObj(t) || !["line", "identity", "scene"].every((k) => isRef(t[k])) || !isFrameRef(t.frame)) return "a teaser names its line, identity, scene and frame by {id, version}";
       if (!str(t.alt, 1, 1000)) return "a teaser's alt text is 1 to 1000 characters";
       if (t.background != null && !str(t.background, 1, 64)) return "background is a render's id";
+      if (t.pose != null && !isRef(t.pose)) return "a teaser's pose is {id, version}, or null";
     }
   }
   return null;
@@ -127,7 +152,7 @@ function invalid(kind, d) {
 /** (field, text) for each text SingGuard reads in a file (negative prompts are left out). */
 function guardedTexts(kind, d) {
   if (kind === "teasers") return Object.entries(d.teasers).map(([n, t]) => [`${n}.alt`, t.alt]);
-  const fields = { project: ["title", "attribution"], identity: ["prompt"], scene: ["prompt"], line: ["text", "published"] }[kind];
+  const fields = { project: ["title", "attribution"], identity: ["prompt"], scene: ["prompt"], line: ["text", "published"], pose: ["description"] }[kind];
   return fields.filter((f) => typeof d[f] === "string" && d[f].trim()).map((f) => [f, d[f]]);
 }
 
@@ -171,9 +196,12 @@ const docOrder = (kind, d) => {
   for (const k of Object.keys(FIELDS[kind])) out[k] = d[k];
   return out;
 };
+/** `v` with every object's keys sorted, at every depth (a replacer array would also drop nested keys). */
+const canonical = (v) =>
+  Array.isArray(v) ? v.map(canonical) : isObj(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonical(v[k])])) : v;
 const hashOf = (d) => {
   const { status: _s, guard: _g, ...rest } = d;
-  return `0x${sha256(JSON.stringify(rest, Object.keys(rest).sort()))}`;
+  return `0x${sha256(JSON.stringify(canonical(rest)))}`;
 };
 
 export class MockProjects {
@@ -213,7 +241,15 @@ export class MockProjects {
       if (!line) out.push(`${n}: no line ${t.line.id} v${t.line.version}`);
       if (!ident) out.push(`${n}: no identity ${t.identity.id} v${t.identity.version}`);
       if (!scene) out.push(`${n}: no scene ${t.scene.id} v${t.scene.version}`);
-      if (allowed.size && !allowed.has(refKey(t.frame))) out.push(`${n}: frame ${t.frame.id} v${t.frame.version} isn't one of the project's frames`);
+      // A teaser's frame, like project.yaml's and an identity's, is global or this project's own (argus-mint's teaser_problems).
+      const owner = frameProject(t.frame);
+      if (owner !== null && owner !== pid) out.push(`${n}: frame ${t.frame.id} is project ${owner}'s`);
+      else if (allowed.size && !allowed.has(refKey(t.frame))) out.push(`${n}: frame ${t.frame.id} v${t.frame.version} isn't one of the project's frames`);
+      // wire 1.19: a pose that exists, and only for a figure painted into the image (argus-mint's teaser_problems).
+      if (t.pose != null) {
+        if (!this.find(pid, "pose", t.pose.id, t.pose.version)) out.push(`${n}: no pose ${t.pose.id} v${t.pose.version}`);
+        if (ident && ident.presence !== "embodied") out.push(`${n}: a pose is for a figure painted into the image, and ${t.identity.id} is a viewpoint`);
+      }
       if (line && ident && line.voice !== ident.voice) out.push(`${n}: the line is in the ${repr(line.voice)} voice but the identity speaks as ${repr(ident.voice)}`);
       if (ident && scene) {
         if (ident.presence === "embodied" && scene.character_area == null)
@@ -229,12 +265,20 @@ export class MockProjects {
     const project = this.table(pid, "project")[0].doc;
     if (project.id !== pid) out.push(`project.yaml says id ${repr(project.id)}, but the directory is ${repr(pid)}`);
     for (const fr of project.frames) if (!this.frames.has(refKey(fr))) out.push(`project.yaml names frame ${fr.id} v${fr.version}, which this server doesn't have`);
+    // A project uses global frames and its own, never another project's.
+    for (const fr of project.frames) {
+      const owner = frameProject(fr);
+      if (owner !== null && owner !== pid) out.push(`project.yaml names frame ${fr.id} v${fr.version}, which is project ${repr(owner)}'s`);
+    }
     for (const kind of ["identity", "scene", "line"]) {
       for (const f of this.table(pid, kind)) if (f.doc.project !== pid) out.push(`${fileName(f)}: ${kind} ${f.id} belongs to project ${repr(f.doc.project)}, not ${repr(pid)}`);
     }
     for (const f of this.table(pid, "identity")) {
       const fr = f.doc.frame;
-      if (fr && !this.frames.has(refKey(fr))) out.push(`${fileName(f)}: frame ${fr.id} v${fr.version} doesn't exist`);
+      const owner = fr ? frameProject(fr) : null;
+      // pack-argus-assay-796177235b: an identity's frame is global or this project's own, as argus-mint's problems() checks.
+      if (owner !== null && owner !== pid) out.push(`${fileName(f)}: frame ${fr.id} is project ${owner}'s`);
+      else if (fr && !this.frames.has(refKey(fr))) out.push(`${fileName(f)}: frame ${fr.id} v${fr.version} doesn't exist`);
     }
     for (const f of this.table(pid, "scene")) {
       if (family(f.doc.model) !== project.family) out.push(`${fileName(f)}: checkpoint ${f.doc.model} isn't in the project's family ${repr(project.family)}`);
@@ -281,12 +325,17 @@ export class MockProjects {
 
   /** `{status, body}` for a POST under /projects, or null when the path isn't one. */
   post(pathname, b) {
-    const p = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    let p;
+    try {
+      p = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    } catch {
+      return null; // a malformed escape names no project file: not found
+    }
     if (p[0] !== "projects" || p[2] !== "files" || p.length < 6) return null;
     const [pid, , kind, id, v, review] = p.slice(1);
     const version = Number(v);
     const fail = (status, detail) => ({ status, body: { detail } });
-    if (!(kind in KINDS)) return fail(404, `no project file kind '${kind}'`);
+    if (!Object.hasOwn(KINDS, kind)) return fail(404, `no project file kind '${kind}'`);
     if (!ID.test(pid)) return fail(404, `no project '${pid}'`);
     if (review === "review" && p.length === 7) return this.review(pid, kind, id, version, b, fail);
     if (p.length !== 6) return null;
@@ -297,19 +346,28 @@ export class MockProjects {
     if (!ID.test(id) || !Number.isInteger(version) || version < 1) return fail(422, "an id is lower-case letters, digits and hyphens, and a version is 1 or more");
     if (OWN_ID.includes(kind) && id !== pid) return fail(422, `a ${kind} file's id is the project's own (${pid})`);
     if (!isObj(b) || !isObj(b.doc)) return fail(422, "the body is {doc}");
-    const given = REVIEW_KEYS.filter((k) => k in b.doc);
+    const given = REVIEW_KEYS.filter((k) => Object.hasOwn(b.doc, k));
     if (given.length) return fail(422, `a saved file is a draft, checked here: leave out ${given.join(", ")}`);
     for (const [key, want] of [["id", id], ["version", version], ...(kind !== "project" ? [["project", pid]] : [])]) {
-      if (key in b.doc && b.doc[key] !== want) return fail(422, `\`${key}\` is ${repr(b.doc[key])} in the file but ${repr(want)} in the path`);
+      if (Object.hasOwn(b.doc, key) && b.doc[key] !== want) return fail(422, `\`${key}\` is ${repr(b.doc[key])} in the file but ${repr(want)} in the path`);
     }
     const doc = { id, version, status: "draft", ...(kind !== "project" ? { project: pid } : {}) };
-    for (const [k, value] of Object.entries(b.doc)) if (!(k in doc)) doc[k] = value;
+    // pack-argus-assay-faeccf764e: own fields only, each made an own field. `k in doc` was true for an inherited name
+    // (__proto__, constructor, toString), which dropped it unseen; `doc[k] = v` on "__proto__" would set the prototype.
+    // Either way invalid()'s Object.keys never saw it, where argus-mint's models refuse it as an extra field.
+    for (const [k, value] of Object.entries(b.doc))
+      if (!Object.hasOwn(doc, k)) Object.defineProperty(doc, k, { value, enumerable: true, writable: true, configurable: true });
     for (const [k, def] of Object.entries(FIELDS[kind])) if (doc[k] === undefined && def !== undefined) doc[k] = structuredClone(def);
     const problem = invalid(kind, doc);
     if (problem) return fail(422, `${kind} ${id} v${version}: ${problem}`);
     if (kind !== "project" && !this.projects.has(pid)) return fail(404, `no project ${pid}: save its project.yaml first`);
     const existing = this.find(pid, kind, id, version);
     if (existing && existing.status !== "draft") return fail(409, `${kind} ${id} v${version} is ${existing.status}; save a new version`);
+    // pack-argus-assay-6f7fe84c92: one project.yaml holds every version, so a new version would overwrite the
+    // reviewed one. argus-mint refuses it unless the current one is a draft; so does the mock.
+    const current = kind === "project" && !existing ? this.projects.get(pid)?.files.find((f) => f.kind === "project") : undefined;
+    if (current && current.status !== "draft")
+      return fail(409, `project.yaml holds ${current.status} v${current.version}; only a draft one can be replaced`);
     // No darkroom here: SingGuard judges nothing, so the saved file holds no verdict.
     const saved = docOrder(kind, { ...doc, approved_by: null, approved_at: null, guard: [] });
     if (!this.projects.has(pid)) this.projects.set(pid, { files: [], recorded: null });
@@ -342,7 +400,8 @@ export class MockProjects {
         if (wrong.length) return fail(409, `the teaser links have problems: ${wrong.join("; ")}`);
         const unapproved = new Set();
         for (const t of Object.values(f.doc.teasers)) {
-          for (const k of ["line", "identity", "scene"]) if (this.find(pid, k, t[k].id, t[k].version)?.status !== "approved") unapproved.add(`${k} ${t[k].id} v${t[k].version}`);
+          for (const k of ["line", "identity", "scene", ...(t.pose != null ? ["pose"] : [])])
+            if (this.find(pid, k, t[k].id, t[k].version)?.status !== "approved") unapproved.add(`${k} ${t[k].id} v${t[k].version}`);
         }
         if (unapproved.size) return fail(409, `teasers link files that aren't approved: ${[...unapproved].sort().join(", ")}`);
       }
@@ -355,7 +414,10 @@ export class MockProjects {
     if (!by || by.includes("\n")) return fail(409, "the reviewer's name is required, on one line");
     f.status = b.decision === "approve" ? "approved" : "retired";
     f.doc.status = f.status;
-    if (b.decision === "approve") Object.assign(f.doc, { approved_by: by, approved_at: this.today() });
+    if (b.decision === "approve") {
+      Object.assign(f.doc, { approved_by: by, approved_at: this.today() });
+      f.hash = hashOf(f.doc); // as argus-mint, which hashes the approved file it wrote: the approval is part of it
+    }
     this.touched(pid);
     return { status: 200, body: structuredClone(f) };
   }

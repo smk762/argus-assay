@@ -1,10 +1,10 @@
 {
   "items": [
     {
-      "id": "bcbf89a51e25798b",
+      "id": "5bda9274145fee58",
       "status": "done",
-      "created_at": "2026-11-18T15:06:51.046825Z",
-      "finished_at": "2026-11-18T15:06:53.318256Z",
+      "created_at": "2026-12-25T06:19:06.917740Z",
+      "finished_at": "2026-12-25T06:19:07.934054Z",
       "error": null,
       "request": {
         "template": {
@@ -49,7 +49,7 @@
             {
               "seed": 121,
               "outcome": "ok",
-              "ref": "7afa4fc55fb14d1287bf6f064a2074ec",
+              "ref": "abeb8d6f03d34c01b1bf189e127e49d6",
               "detail": "",
               "workflow": {
                 "name": "sdxl",
@@ -57,12 +57,12 @@
               }
             }
           ],
-          "bio": "Brass gears whir in Sample's scales, mirroring the garden's silver sheen. They tend to the roses, humming softly as if teaching them to sing. Every petal, a tiny, gleaming trophy, they claim without a bite.",
+          "bio": "Silver scales glint in moon-kissed garden. Sample curls tail 'round blooming roses. Whispers to petals, \"Grow, my dears.\" Unexpectedly, they blink with eyes of opal.",
           "bio_attempts": [
             {
               "outcome": "ok",
               "detail": "",
-              "text": "Brass gears whir in {name}'s scales, mirroring the garden's silver sheen. They tend to the roses, humming softly as if teaching them to sing. Every petal, a tiny, gleaming trophy, they claim without a bite."
+              "text": "Silver scales glint in moon-kissed garden. {name} curls tail 'round blooming roses. Whispers to petals, \"Grow, my dears.\" Unexpectedly, they blink with eyes of opal."
             }
           ],
           "error": null,
@@ -85,7 +85,7 @@
             {
               "seed": 122,
               "outcome": "ok",
-              "ref": "527551a6274d4cbb96d54d4aca4bd428",
+              "ref": "ddc75f08ddad4c37a6ad75f9077359db",
               "detail": "",
               "workflow": {
                 "name": "sdxl",
@@ -93,12 +93,12 @@
               }
             }
           ],
-          "bio": "Brass-bound tomes creak open, Sample lost in ancient pages. Steel-grey robes pool around, a quiet storm in the temple's hush. Moss-sprouting fingers trace symbols, leaving trails of earth in the air.",
+          "bio": "Steel-slate pages rustle. Sample hunkers in the sanctum's silence, fingers like stone bridges turning parchment. Every stone in the temple seems to hold its breath, echoing the giant's quiet.",
           "bio_attempts": [
             {
               "outcome": "ok",
               "detail": "",
-              "text": "Brass-bound tomes creak open, {name} lost in ancient pages. Steel-grey robes pool around, a quiet storm in the temple's hush. Moss-sprouting fingers trace symbols, leaving trails of earth in the air."
+              "text": "Steel-slate pages rustle. {name} hunkers in the sanctum's silence, fingers like stone bridges turning parchment. Every stone in the temple seems to hold its breath, echoing the giant's quiet."
             }
           ],
           "error": null,

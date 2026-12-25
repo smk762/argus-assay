@@ -1,5 +1,29 @@
-// Generated from smk762/argus-mint@cb910c67cf9623c513f53200bdce27e003d0e229 schema/mint-wire.schema.json.
+// Generated from smk762/argus-mint@0845c2cd29029a675a222b7073637c17a23dad45 schema/mint-wire.schema.json.
 // Do not edit: change schema/pins.json and run `npm run wire:pull`.
+
+/**
+ * Existing art to preview a frame on: a draft's render, or a sample's.
+ */
+export type ArtSource = ArtSource1 & ArtSource2;
+export type ArtSource1 =
+  | {
+      draft: string;
+      n?: null;
+      sample?: null;
+    }
+  | {
+      draft?: null;
+      n: number;
+      sample: string;
+    };
+/**
+ * Everything needed to publish a card, except the pins and the signature.
+ *
+ * ``kind`` is ``card`` (a game card: ``asset_id``, ``consumer``, maybe a bio) or ``teaser``
+ * (an image and quote from a teaser project: ``teaser`` records what made it, and it has no
+ * asset id, consumer or bio). Both are reviewed the same way; ``to`` is the owner who signs.
+ */
+export type CardDraft = CardDraft1;
 
 export interface MintWire {
   ArtSource?: ArtSource;
@@ -10,6 +34,7 @@ export interface MintWire {
   BackgroundReview?: BackgroundReview;
   BackgroundSet?: BackgroundSet;
   BackgroundSetList?: BackgroundSetList;
+  Barrel?: Barrel;
   BioInfo?: BioInfo;
   BioRecord?: BioRecord;
   BioRef?: BioRef;
@@ -23,8 +48,10 @@ export interface MintWire {
   CatalogueEntry?: CatalogueEntry;
   Challenge?: Challenge;
   ChallengeRequest?: ChallengeRequest;
+  ChromaticAberration?: ChromaticAberration;
   CreateDraft?: CreateDraft;
   CreateTeaserDraft?: CreateTeaserDraft;
+  DependencyCheck?: DependencyCheck;
   DraftDetail?: DraftDetail;
   DraftList?: DraftList;
   DraftPosts?: DraftPosts;
@@ -50,7 +77,9 @@ export interface MintWire {
   LoraChoice?: LoraChoice;
   LoraOption?: LoraOption;
   LoraRef?: LoraRef;
+  Noise?: Noise;
   Pinned?: Pinned;
+  PoseUse?: PoseUse;
   Post?: Post;
   PostRequest?: PostRequest;
   ProjectChecks?: ProjectChecks;
@@ -75,6 +104,7 @@ export interface MintWire {
   Sampling?: Sampling;
   SaveProjectFile?: SaveProjectFile;
   SavedProjectFile?: SavedProjectFile;
+  Scanlines?: Scanlines;
   ScoreBox?: ScoreBox;
   ScorerFile?: ScorerFile;
   Selection?: Selection;
@@ -98,11 +128,9 @@ export interface MintWire {
   Tint?: Tint;
   TrainedLora?: TrainedLora;
   TrainingRecord?: TrainingRecord;
+  Vignette?: Vignette;
 }
-/**
- * Existing art to preview a frame on: a draft's render, or a sample's.
- */
-export interface ArtSource {
+export interface ArtSource2 {
   draft?: string | null;
   n?: number | null;
   sample?: string | null;
@@ -193,7 +221,8 @@ export interface Background {
  *
  * A teaser's renders are not of a template: a background's ``template_*`` name its scene, and
  * an inpainted figure's name its identity (each file's id, version and hash). ``init_image``
- * is set only for an inpainted figure.
+ * is set only for an inpainted figure, and ``pose`` only for one painted in a reviewed pose
+ * (it is left out of the document when unset, so requests from before poses read as they did).
  */
 export interface RenderRequest {
   height: number;
@@ -201,6 +230,7 @@ export interface RenderRequest {
   loras: LoraRef[];
   model: string;
   negative: string;
+  pose?: PoseUse | null;
   prompt: string;
   sampling: Sampling | null;
   seed: number;
@@ -232,6 +262,32 @@ export interface LoraRef {
   name: string;
   trigger_words?: string[];
   weight?: number;
+}
+/**
+ * The body pose an inpainted figure is steered into, by hash: the keypoints travel beside the request.
+ *
+ * ``keypoints_sha256`` is of the keypoints' canonical JSON (one person, 133 points) in a frame
+ * of ``width`` x ``height``; ``area`` is where in the render the skeleton is drawn (the scene's
+ * character area: x, y, width, height). darkroom's record names the keypoints it drew and the
+ * rest, and the client checks them.
+ */
+export interface PoseUse {
+  /**
+   * @minItems 4
+   * @maxItems 4
+   */
+  area: [unknown, unknown, unknown, unknown];
+  controlnet?: string | null;
+  face?: boolean;
+  fit?: "contain" | "cover" | "skeleton";
+  hands?: boolean;
+  hash: string;
+  height: number;
+  id: string;
+  keypoints_sha256: string;
+  strength: number;
+  version: number;
+  width: number;
 }
 /**
  * Sampler settings, fixed by the reviewed template so a render is reproducible.
@@ -305,6 +361,16 @@ export interface FailedBackground {
  */
 export interface BackgroundSetList {
   sets: BackgroundSet[];
+}
+/**
+ * A lens's bulge: the centre magnified, the window's corners kept where they are.
+ *
+ * A pixel at distance ``r`` from the centre (1 at a corner) shows the art at
+ * ``r * (1 + strength * r^2) / (1 + strength)``. 0.1 is mild, 0.3 strong.
+ */
+export interface Barrel {
+  strength: number;
+  type: "barrel";
 }
 export interface BioInfo {
   bio: BioTemplate;
@@ -387,14 +453,7 @@ export interface Caption {
   file: string;
   text: string;
 }
-/**
- * Everything needed to publish a card, except the pins and the signature.
- *
- * ``kind`` is ``card`` (a game card: ``asset_id``, ``consumer``, maybe a bio) or ``teaser``
- * (an image and quote from a teaser project: ``teaser`` records what made it, and it has no
- * asset id, consumer or bio). Both are reviewed the same way; ``to`` is the owner who signs.
- */
-export interface CardDraft {
+export interface CardDraft1 {
   art_sha256: string;
   asset_id?: string | null;
   attempts: {
@@ -499,6 +558,7 @@ export interface TeaserRecord {
   line: TeaserFile;
   links: TeaserFile;
   number: string;
+  pose?: TeaserFile | null;
   presence: "embodied" | "viewpoint";
   project: TeaserFile;
   scene: TeaserFile;
@@ -565,10 +625,19 @@ export interface TextEdit {
   } | null;
 }
 /**
+ * Colour fringing: red spreads out from the centre and blue pulls in, by ``shift`` pixels at the edges.
+ */
+export interface ChromaticAberration {
+  shift: number;
+  type: "chromatic_aberration";
+}
+/**
  * POST /drafts. The template, frame and bio are named by id and version, never by path.
  *
  * Either render (``variables``, ``seed``, optionally ``model``), or take a pre-rendered
- * ``library`` entry, whose variables, seed and checkpoint then apply.
+ * ``library`` entry. When ``library`` is set, that entry's variables, seed and checkpoint
+ * apply: ``variables`` and ``model`` may be left out or must match the entry, ``seed`` is
+ * ignored, and ``loras`` must be empty.
  */
 export interface CreateDraft {
   asset?: string | null;
@@ -612,6 +681,21 @@ export interface LoraChoice {
  */
 export interface CreateTeaserDraft {
   to: string;
+}
+/**
+ * How one thing a service depends on is doing. Unknown fields are ignored, so a reader accepts a later 1.x.
+ */
+export interface DependencyCheck {
+  /**
+   * Short and human-readable. Never a token; credentials in a URL are removed, and it is cut to 200 characters.
+   */
+  detail?: string | null;
+  latency_ms?: number | null;
+  ok: boolean;
+  /**
+   * A failed required check makes the service degraded. Others are reported and nothing more.
+   */
+  required?: boolean;
 }
 export interface DraftDetail {
   awaiting: string[];
@@ -732,6 +816,61 @@ export interface FailedCandidate {
 export interface Frame {
   approved_at?: string | null;
   approved_by?: string | null;
+  /**
+   * @maxItems 8
+   */
+  effects?:
+    | []
+    | [Barrel | Scanlines | Noise | ChromaticAberration | Vignette]
+    | [
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette
+      ]
+    | [
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette
+      ]
+    | [
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette
+      ]
+    | [
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette
+      ]
+    | [
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette
+      ]
+    | [
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette
+      ]
+    | [
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette,
+        Barrel | Scanlines | Noise | ChromaticAberration | Vignette
+      ];
   id: string;
   overlay: string;
   status: "draft" | "approved" | "retired";
@@ -741,6 +880,33 @@ export interface Frame {
   };
   version: number;
   window: Rect;
+}
+/**
+ * Dark horizontal lines: ``thickness`` rows in every ``spacing``, darkened by ``opacity``.
+ */
+export interface Scanlines {
+  opacity: number;
+  spacing: number;
+  thickness: number;
+  type: "scanlines";
+}
+/**
+ * Signal noise: each pixel moves by up to ``amount`` of full scale, up or down, evenly spread.
+ * ``monochrome``: the same change in each channel (grain); else each channel its own (colour speckle).
+ */
+export interface Noise {
+  amount: number;
+  monochrome: boolean;
+  type: "noise";
+}
+/**
+ * Dark corners: from ``start`` (a fraction of the centre-to-corner distance) the art darkens
+ * smoothly, to ``strength`` at the corners.
+ */
+export interface Vignette {
+  start: number;
+  strength: number;
+  type: "vignette";
 }
 /**
  * A box for one piece of card text.
@@ -769,11 +935,16 @@ export interface Rect {
   x: number;
   y: number;
 }
+/**
+ * GET /frames. ``file`` is relative to the frames directory, or for a project's own frame
+ * (``project`` set, id ``<project>/<name>``) to the projects directory.
+ */
 export interface FrameInfo {
   file: string;
   frame: Frame;
   hash: string;
   height: number;
+  project?: string | null;
   width: number;
 }
 export interface FrameLayout {
@@ -818,16 +989,27 @@ export interface Health {
   backends: {
     [k: string]: boolean;
   };
+  build?: string | null;
   capabilities: Capabilities;
   card: string | null;
   chain_id: number;
+  checks?: {
+    [k: string]: DependencyCheck;
+  };
   consumer: string;
   network: string;
+  peer?: string | null;
   read_only: boolean;
   reviewers: string[];
   service?: "argus-mint";
+  service_version?: string | null;
   siwe_domain: string | null;
+  started_at?: string | null;
+  status?: ("ok" | "degraded" | "starting") | null;
   version: string;
+  wire?: {
+    [k: string]: string;
+  };
   wire_version?: string;
 }
 /**
@@ -1007,7 +1189,7 @@ export interface ProjectFile {
   file: string;
   hash: string;
   id: string;
-  kind: "project" | "identity" | "scene" | "line" | "teasers";
+  kind: "project" | "identity" | "scene" | "line" | "pose" | "teasers";
   status: "draft" | "approved" | "retired";
   version: number;
 }
@@ -1065,8 +1247,8 @@ export interface PublishRequest {
  *
  * ``image_url`` is the draft's image route, relative to argus-mint's base URL; its bytes hash to
  * ``image_sha256``. ``posted`` is true once a post is recorded; such a teaser stays listed.
- * ``current`` is false for a draft made from another line, identity or scene than the
- * project's current teaser links name for that number (a newer draft supersedes it).
+ * ``current`` is always true: a draft made from another line, identity or scene than the
+ * project's current teaser links name for that number (a newer draft supersedes it) isn't listed.
  */
 export interface ReadyTeaser {
   alt: string;
@@ -1097,11 +1279,17 @@ export interface ReadyTeasers {
  * POST /drafts/{id}/review.
  *
  * The moderator sends ``Authorization: Bearer <token>`` and ``by``; the owner sends the
- * signed challenge (``message`` + ``signature``), and ``by`` is their address.
+ * signed challenge (``message`` + ``signature``) — their address is recovered from the
+ * signed message.
+ *
+ * ``image_sha256`` is the image the reviewer looked at (``draft.image_sha256`` as they were
+ * shown it). When given, the decision is refused (409) if the card has been redrawn since. An
+ * owner's challenge already names its image, so only the moderator needs it.
  */
 export interface ReviewRequest {
   approve: boolean;
   by?: string | null;
+  image_sha256?: string | null;
   message?: string | null;
   note?: string;
   role: "moderator" | "owner";

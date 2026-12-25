@@ -2,14 +2,15 @@
 
 /* eslint-disable @next/next/no-img-element -- images come from argus-mint, not the Next image pipeline */
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 
-import { DocLink, Field, INPUT, PageTitle, useLoad } from "@/components/bits";
+import { DocLink, Field, INPUT, PageLoading, PageTitle, useLoad } from "@/components/bits";
 import { CheckpointOptions, LoraPicker } from "@/components/Checkpoints";
 import { LibraryPicker } from "@/components/LibraryPicker";
 import { useMint } from "@/components/MintProvider";
 import { Card, Kv, Notice, SectionTitle, Spinner } from "@/components/ui";
 import { createDraft, getBios, getFrames, getLibrary, getTemplates, libraryImage } from "@/lib/api";
+import { defaultAsset, draftSeed } from "@/lib/asset";
 import { OFF, staticDemo } from "@/lib/demo";
 import { displaySlots } from "@/lib/slots";
 import { allowedModels, checkpointName, draftSources, loraChoices, samplingHint } from "@/lib/status";
@@ -23,7 +24,7 @@ const fill = (prompt: string, values: Record<string, string>) => prompt.replace(
 /** `?library=<id>` preselects a library entry, and reading the query needs a Suspense boundary. */
 export default function NewDraft() {
   return (
-    <Suspense fallback={<Spinner />}>
+    <Suspense fallback={<PageLoading title="New draft" />}>
       <NewDraftForm />
     </Suspense>
   );
@@ -56,7 +57,8 @@ function NewDraftForm() {
   const [name, setName] = useState("");
   const [to, setTo] = useState("");
   const [asset, setAsset] = useState("");
-  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
+  const [seed, setSeed] = useState(() => String(Math.floor(Math.random() * 2 ** 31)));
+  const seedRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -84,9 +86,11 @@ function NewDraftForm() {
         ? "Rendering needs darkroom, which this server doesn't have."
         : source === "library" && !entry
           ? "Pick a portrait from the library."
-          : null;
+          : source === "library" && lib.data && tKey !== libKey
+            ? `Pick the library's template (${lib.data.template.id} v${lib.data.template.version}), or render instead.`
+            : null;
   if (all.error) return <Notice tone="error">{all.error}</Notice>;
-  if (!all.data) return <Spinner />;
+  if (!all.data) return <PageLoading title="New draft" />;
   return (
     <>
       <PageTitle aside={<DocLink topic="making-a-draft">How a draft is made</DocLink>}>New draft</PageTitle>
@@ -99,6 +103,15 @@ function NewDraftForm() {
         className="space-y-4"
         onSubmit={async (e) => {
           e.preventDefault();
+          const seedNumber = source === "render" ? draftSeed(seed) : null;
+          if (source === "render" && seedNumber === null) {
+            // Validate on submit, not on each keystroke. The message says how to fix the field.
+            const field = seedRef.current;
+            field?.setCustomValidity("Enter a whole number, 0 or greater.");
+            field?.reportValidity();
+            field?.focus();
+            return;
+          }
           setBusy(true);
           setError(null);
           try {
@@ -108,8 +121,8 @@ function NewDraftForm() {
               // The default checkpoint and no LoRAs are left out, so an older argus-mint still takes the request.
               ...(entry
                 ? { library: entry.id }
-                : { variables: values, seed, ...(modelValue ? { model: modelValue } : {}), ...(chosenLoras.length ? { loras: chosenLoras } : {}) }),
-              asset: asset.trim() || `${name.trim().toLowerCase().replace(/\W+/g, "-")}-${entry ? entry.seed : seed}`,
+                : { variables: values, seed: seedNumber ?? undefined, ...(modelValue ? { model: modelValue } : {}), ...(chosenLoras.length ? { loras: chosenLoras } : {}) }),
+              asset: asset.trim() || defaultAsset(name, entry ? entry.seed : seedNumber!),
               to: to.trim(),
               name: name.trim(),
               frame: ref(frame),
@@ -264,7 +277,24 @@ function NewDraftForm() {
           </Field>
           {source === "render" ? (
             <Field label="Seed">
-              <input type="number" min={0} className={INPUT} value={seed} onChange={(e) => setSeed(Number(e.target.value))} />
+              <input
+                ref={seedRef}
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                enterKeyHint="done"
+                pattern="^(?:0|[1-9][0-9]*)$"
+                required
+                className={INPUT}
+                value={seed}
+                onChange={(e) => {
+                  setSeed(e.target.value);
+                  e.target.setCustomValidity("");
+                }}
+              />
             </Field>
           ) : null}
           {displaySlots(f).map((slot) => (

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // pack-argus-assay-f954fe57cd: useLoad never shows one item's data for another. A review page that moves
 // from draft A to draft B must not show A's content while its actions act on B, nor next to B's error.
-import { act } from "react";
+import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useLoad } from "./bits";
 
@@ -83,5 +83,59 @@ describe("useLoad", () => {
     p.show("B");
     await p.resolve("A", "draft A");
     expect(p.last().data).toBeNull();
+  });
+
+  // pack-argus-assay-d128e1e61f: reload keeps its identity across renders so poll intervals do not reset and starve.
+  it("returns a stable reload reference across re-renders", async () => {
+    const reloads: Array<() => void> = [];
+    function StableProbe({ n }: { n: number }) {
+      const { reload } = useLoad(() => Promise.resolve(n), []);
+      reloads.push(reload);
+      return null;
+    }
+    const el = document.createElement("div");
+    root = createRoot(el);
+    await act(async () => root!.render(<StableProbe n={1} />));
+    await act(async () => root!.render(<StableProbe n={2} />));
+    await act(async () => root!.render(<StableProbe n={3} />));
+    expect(reloads.length).toBeGreaterThanOrEqual(3);
+    expect(Object.is(reloads[0], reloads[reloads.length - 1])).toBe(true);
+  });
+
+  it("keeps polling on schedule when the component re-renders faster than the interval", async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      function PollProbe({ tick }: { tick: number }) {
+        const { reload } = useLoad(() => {
+          calls += 1;
+          return Promise.resolve(tick);
+        }, []);
+        useEffect(() => {
+          const t = setInterval(reload, 3000);
+          return () => clearInterval(t);
+        }, [reload]);
+        return null;
+      }
+      const el = document.createElement("div");
+      root = createRoot(el);
+      await act(async () => root!.render(<PollProbe tick={0} />));
+      expect(calls).toBe(1);
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+        root!.render(<PollProbe tick={1} />);
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+        root!.render(<PollProbe tick={2} />);
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+        root!.render(<PollProbe tick={3} />);
+      });
+      expect(calls).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

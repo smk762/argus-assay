@@ -1,35 +1,70 @@
-# Assay. The fixture mock is the `mock` profile (`COMPOSE_PROFILES=mock` in .env), so the UI
-# runs without argus-mint, a GPU or a wallet. Against a live server, omit that profile and set
+# Assay. The fixture mock is the `mock` profile, off unless you pass `--profile mock` or set
+# COMPOSE_PROFILES=mock. Against a live server, leave the profile unset and set
 # NEXT_PUBLIC_MINT_URL to it (argus-mint: `make serve-up`, its compose profile `server`).
 services:
-  web:
+  web:  # nosemgrep: service-peer-label  UI only: the Next.js review app, no ServiceHealth /health for the directory to list
     build:
       context: .
       dockerfile: Dockerfile
       args:
+        # Baked into the browser bundle: http://localhost:8108 reaches only the viewer's own machine.
+        # For LAN deployments (WEB_HOST != 127.0.0.1), set NEXT_PUBLIC_MINT_URL=/mint with ASSAY_MINT_PROXY
+        # (e.g. http://mock-mint:8108), or a LAN-reachable URL and add the LAN origin to ARGUS_MINT_CORS_ORIGINS
+        # (or MOCK_ORIGINS when calling the mock directly).
         NEXT_PUBLIC_MINT_URL: ${NEXT_PUBLIC_MINT_URL:-http://localhost:8108}
         # e.g. http://mock-mint:8108 with NEXT_PUBLIC_MINT_URL=/mint, for LAN access on one port
         ASSAY_MINT_PROXY: ${ASSAY_MINT_PROXY:-}
     environment:
       - PORT=${PORT:-3108}
     ports:
-      - "${PORT:-3108}:${PORT:-3108}"
+      # The host's loopback, as the mock's: against the mock, the page approves and pins with no token. For the LAN,
+      # set WEB_HOST=0.0.0.0 (README), and only on a network you trust; with the `mock` profile active, a non-loopback
+      # WEB_HOST is refused unless ALLOW_LAN_MOCK=1 is also set.
+      - "${WEB_HOST:-127.0.0.1}:${PORT:-3108}:${PORT:-3108}"
     depends_on:
       mock-mint:
         condition: service_started
         required: false
     restart: unless-stopped
 
-  mock-mint:
+  mock-mint:  # nosemgrep: service-peer-label  test fixture: replays the recorded demo in place of argus-mint (profile mock)
     profiles: [mock]
     image: node:22-alpine
     working_dir: /repo
-    command: ["node", "scripts/mock_mint.mjs"]
+    command:
+      - sh
+      - -c
+      - |
+        case "$${WEB_HOST:-127.0.0.1}" in
+          127.0.0.1|localhost|::1|"[::1]") ;;
+          *)
+            if [ "$${ALLOW_LAN_MOCK:-}" != "1" ]; then
+              echo "mock-mint: refusing to start with WEB_HOST=$${WEB_HOST} without ALLOW_LAN_MOCK=1 (the mock checks no token)" >&2
+              exit 1
+            fi
+            case "$${NEXT_PUBLIC_MINT_URL:-}" in
+              http://localhost:*|http://127.0.0.1:*|https://localhost:*|https://127.0.0.1:*)
+                echo "mock-mint: warning: NEXT_PUBLIC_MINT_URL=$${NEXT_PUBLIC_MINT_URL} points at localhost; LAN clients need NEXT_PUBLIC_MINT_URL=/mint with ASSAY_MINT_PROXY=http://mock-mint:8108 (and the LAN origin in MOCK_ORIGINS)" >&2
+                ;;
+            esac
+            ;;
+        esac
+        exec node scripts/mock_mint.mjs
     volumes:
       - ./scripts:/repo/scripts:ro
       - ./fixture:/repo/fixture:ro
     environment:
       - MOCK_PORT=8108
-      - MOCK_STEP_MS=${MOCK_STEP_MS-1500}
+      # Every interface inside the container, so the web service and the port below reach it; published on the
+      # host's loopback only, since the mock checks no token.
+      - MOCK_HOST=0.0.0.0
+      # assay's own origins, on the port the web service is published on.
+      # The default only lists localhost and 127.0.0.1: LAN clients must add their LAN origin to MOCK_ORIGINS
+      # or CORS/writes will be rejected.
+      - MOCK_ORIGINS=${MOCK_ORIGINS:-http://localhost:${PORT:-3108},http://127.0.0.1:${PORT:-3108}}
+      - MOCK_STEP_MS=${MOCK_STEP_MS:-1500}
+      - WEB_HOST=${WEB_HOST:-127.0.0.1}
+      - ALLOW_LAN_MOCK=${ALLOW_LAN_MOCK:-}
+      - NEXT_PUBLIC_MINT_URL=${NEXT_PUBLIC_MINT_URL:-http://localhost:8108}
     ports:
       - "127.0.0.1:8108:8108"

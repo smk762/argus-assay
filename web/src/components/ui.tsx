@@ -45,9 +45,10 @@ export function IconButton({ label, tip, tone = "neutral", className = "", child
   );
 }
 
-export function Badge({ children, className = "", title }: { children: ReactNode; className?: string; title?: string }) {
+/** A status badge. `data-badge` (and `data-status`, the wire value, where there is one) are what bombadil/spec.ts reads. */
+export function Badge({ children, className = "", title, status }: { children: ReactNode; className?: string; title?: string; status?: string }) {
   return (
-    <span title={title} className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-caption font-medium uppercase tracking-wide ${className}`}>
+    <span title={title} data-badge="" data-status={status} className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-caption font-medium uppercase tracking-wide ${className}`}>
       {children}
     </span>
   );

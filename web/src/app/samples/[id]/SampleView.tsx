@@ -5,19 +5,26 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { PageTitle, useLoad } from "@/components/bits";
+import { PageLoading, PageTitle, useLoad } from "@/components/bits";
 import { ExpandIcon } from "@/components/icons";
 import { Lightbox } from "@/components/Lightbox";
 import { StepNav } from "@/components/StepNav";
 import { Card, Collapsible, Notice, Spinner } from "@/components/ui";
 import { getSample, getSamples, sampleImage } from "@/lib/api";
+import { catalogueHref } from "@/lib/catalogueRoute";
 import { staticDemo } from "@/lib/demo";
 import { step } from "@/lib/step";
 import { checkpointName, loraText, SAMPLE_STATUS, statusText } from "@/lib/status";
 import type { SampleJob } from "@/lib/types";
 
 export default function SampleView() {
+  // Prev and Next keep this page mounted and change only the id: keyed on it, a job's own state (the job, a failed
+  // poll's error, the open enlarged image) starts fresh with each job rather than showing the last one's.
   const { id } = useParams<{ id: string }>();
+  return <Sample key={id} id={id} />;
+}
+
+function Sample({ id }: { id: string }) {
   const [job, setJob] = useState<SampleJob | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [big, setBig] = useState<number | null>(null);
@@ -46,7 +53,7 @@ export default function SampleView() {
       clearTimeout(timer);
     };
   }, [id]);
-  if (!job) return error ? <Notice tone="error">{error}</Notice> : <Spinner />;
+  if (!job) return error ? <Notice tone="error">{error}</Notice> : <PageLoading title="Sample job" />;
   const ids = jobs.data?.items.map((j) => j.id) ?? [];
   const at = ids.indexOf(job.id);
   const nav =
@@ -72,7 +79,7 @@ export default function SampleView() {
         {r.frame ? (
           <>
             Framed by{" "}
-            <Link className="underline" href={`/catalogue/frame/${r.frame.id}/${r.frame.version}`}>
+            <Link className="underline" href={catalogueHref("frame", r.frame.id, r.frame.version)}>
               {r.frame.id} v{r.frame.version}
             </Link>
             .{" "}
@@ -83,7 +90,7 @@ export default function SampleView() {
         {r.bio ? (
           <>
             Bios from{" "}
-            <Link className="underline" href={`/catalogue/bio/${r.bio.id}/${r.bio.version}`}>
+            <Link className="underline" href={catalogueHref("bio", r.bio.id, r.bio.version)}>
               {r.bio.id} v{r.bio.version}
             </Link>
             .{" "}
@@ -118,7 +125,7 @@ export default function SampleView() {
               {item.bio ? <p className="text-small italic">{item.bio}</p> : null}
               {item.bio_error ? <Notice tone="warning">{item.bio_error}</Notice> : null}
               {item.art && r.frame ? (
-                <Link className="text-caption underline" href={`/catalogue/frame/${r.frame.id}/${r.frame.version}?sample=${job.id}&n=${item.n}`}>
+                <Link className="text-caption underline" href={`${catalogueHref("frame", r.frame.id, r.frame.version)}?sample=${job.id}&n=${item.n}`}>
                   Preview the frame on this art
                 </Link>
               ) : null}

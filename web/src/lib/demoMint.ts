@@ -14,7 +14,7 @@
  * Pure apart from the clock and the random ids, both injectable for tests.
  */
 import type { Tape } from "./tape";
-import type { DraftDetail, DraftSummary, FrameLayout, Health, ProjectDetail, ProjectTracker, PublishResult, ReadyTeaser, SlotLayout, TextSlot } from "./types";
+import type { DraftDetail, DraftSummary, FrameInfo, FrameLayout, Health, ProjectDetail, ProjectTracker, PublishResult, ReadyTeaser, SlotLayout, TextSlot } from "./types";
 
 export interface DemoResponse {
   status: number;
@@ -32,6 +32,14 @@ function defaultHex(bytes: number): string {
   const buf = new Uint8Array(bytes);
   crypto.getRandomValues(buf);
   return Array.from(buf, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * A recorded placement, keyed by the frame it was measured on. The same slot and words on another
+ * frame (or another version of this one) sit in a different box. scripts/mock_mint.mjs uses this key.
+ */
+function layoutKey(frameId: string, version: number, slot: string, text: string): string {
+  return `${frameId}@${version}\u0000${slot}\u0000${text}`;
 }
 
 /** Without Pillow, a new text gets an approximate layout: average glyph width ~0.5em (as the mock). */
@@ -88,6 +96,25 @@ function isCurrent(t: Teaser, links: Links): boolean {
   return (["line", "identity", "scene"] as const).every((k) => link[k].id === t[k].id && link[k].version === t[k].version);
 }
 
+/** argus-mint's posting.is_postable: current, and every file and frame it was made from is still approved. */
+function isPostable(d: DraftDetail, detail: ProjectDetail | undefined, frames: FrameInfo[]): boolean {
+  const x = d.draft;
+  const t = x.teaser;
+  if (!t || !x.frame || !detail || !isCurrent(t, currentLinks(detail))) return false;
+  const findFile = (kind: string, ref: { id: string; version: number }) =>
+    detail.files.find((f) => f.kind === kind && f.id === ref.id && f.version === ref.version);
+  const files = [
+    findFile("project", t.project),
+    findFile("line", t.line),
+    findFile("identity", t.identity),
+    findFile("scene", t.scene),
+    ...(t.pose ? [findFile("pose", t.pose)] : []),
+  ];
+  if (files.some((f) => f?.status !== "approved")) return false;
+  const frame = frames.find((e) => e.frame.id === x.frame!.id && e.frame.version === x.frame!.version);
+  return frame?.frame.status === "approved";
+}
+
 const newestFirst = (a: DraftDetail, b: DraftDetail) => (a.draft.created_at < b.draft.created_at ? 1 : a.draft.created_at > b.draft.created_at ? -1 : 0);
 const teaserDrafts = (drafts: Iterable<DraftDetail>, pid: string | null) =>
   [...drafts].filter((d) => d.draft.kind === "teaser" && d.draft.teaser && (!pid || d.draft.teaser.project.id === pid));
@@ -120,6 +147,29 @@ function trackerNow(recorded: ProjectTracker, drafts: Iterable<DraftDetail>, lin
 // A copy, as a fresh HTTP response would be: the page must never hold (or mutate) the state itself.
 const ok = (body: unknown, status = 200): DemoResponse => ({ status, body: structuredClone(body) });
 const fail = (status: number, detail: string): DemoResponse => ({ status, body: { detail } });
+
+export interface FrameRoute {
+  id: string;
+  version: number;
+  what: string;
+  rest: string;
+}
+const FRAME_ROUTE = /^\/frames\/([a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)?)\/(\d+)\/([a-z]+)(?:\/(.+))?$/;
+/**
+ * A frame route: `/frames/<id>/<version>/<what>[/<rest>]`. A project's own frame is `<project>/<name>` (wire 1.16),
+ * sent with the `/` plain or as `%2F`; argus-mint routes on the decoded path, and the version (digits) followed by a
+ * fixed word parses only one way. scripts/mock_mint.mjs frameRoute is the same (parity.test.ts, frameIds.test.ts).
+ */
+export function frameRoute(pathname: string): FrameRoute | null {
+  let path: string;
+  try {
+    path = decodeURIComponent(pathname);
+  } catch {
+    return null;
+  }
+  const m = FRAME_ROUTE.exec(path);
+  return m ? { id: m[1], version: Number(m[2]), what: m[3], rest: m[4] ?? "" } : null;
+}
 
 export class DemoMint {
   private readonly health: Health;
@@ -156,8 +206,13 @@ export class DemoMint {
       },
     } as Health;
     for (const d of this.tape.drafts) this.drafts.set(d.id, d);
-    for (const layout of Object.values(tape.layouts)) {
-      for (const [slot, l] of Object.entries(layout.slots ?? {})) this.layouts.set(`${slot}\u0000${l.lines.map((x) => x.text).join(" ")}`, l);
+    // tape.layouts is keyed by draft id (make_tape.mjs). The draft names the frame those lines were measured for.
+    for (const [draftId, layout] of Object.entries(tape.layouts)) {
+      const frame = tape.drafts.find((d) => d.id === draftId)?.draft.frame;
+      if (!frame) continue;
+      for (const [slot, l] of Object.entries(layout.slots ?? {})) {
+        this.layouts.set(layoutKey(frame.id, frame.version, slot, l.lines.map((x) => x.text).join(" ")), l);
+      }
     }
     this.published = tape.drafts.find((d) => d.published)?.published ?? null;
   }
@@ -186,7 +241,12 @@ export class DemoMint {
 
   /** A read of a project's layers (scripts/mock_teasers.mjs readLayer), or null when the path isn't one. */
   private layer(pathname: string): DemoResponse | null {
-    const p = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    let p: string[];
+    try {
+      p = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    } catch {
+      return null; // a malformed escape names no layer: not found, as frameRoute answers
+    }
     if (p[0] !== "projects" || p.length < 3) return null;
     const pid = p[1];
     const detail = this.tape.project_details.find((d) => d.id === pid);
@@ -213,9 +273,9 @@ export class DemoMint {
     const offset = Number(query.get("offset") ?? 0);
     if ((project !== null && !/^[a-z0-9][a-z0-9-]{0,63}$/.test(project)) || !Number.isInteger(limit) || limit < 1 || limit > 200 || !Number.isInteger(offset) || offset < 0)
       return fail(422, "project is an id, limit 1 to 200, offset 0 or more");
-    const linksOf = (pid: string) => currentLinks(this.tape.project_details.find((d) => d.id === pid));
+    const detailOf = (pid: string) => this.tape.project_details.find((d) => d.id === pid);
     const items: ReadyTeaser[] = teaserDrafts(this.drafts.values(), project)
-      .filter((d) => d.status === "approved" || d.status === "published")
+      .filter((d) => (d.status === "approved" || d.status === "published") && isPostable(d, detailOf(d.draft.teaser!.project.id), this.tape.frames))
       .sort(newestFirst)
       .map((d) => {
         const x = d.draft;
@@ -227,7 +287,7 @@ export class DemoMint {
           title: x.name.endsWith(` ${t.number}`) ? x.name.slice(0, -(t.number.length + 1)) : x.name,
           number: t.number,
           status: d.status as ReadyTeaser["status"],
-          current: isCurrent(t, linksOf(t.project.id)),
+          current: true,
           created_at: x.created_at,
           approved_at: approvals.sort().at(-1)!,
           image_url: `/drafts/${d.id}/image`,
@@ -291,14 +351,17 @@ export class DemoMint {
     if (draft && p[2] === "publish") return this.publish(draft);
     if (draft && p[2] === "posted") return fail(503, "Recording a post needs a running argus-mint (argus-herald reports to it)");
     if (draft && p[2] === "identity-check") return fail(503, "The identity check needs a running argus-mint and argus-proof");
-    if (p[0] === "frames" && p[3] === "layout") return this.layout(p[1], Number(p[2]), (b.texts ?? {}) as Record<string, string>);
-    const cat = p.length === 4 && p[3] === "review" ? this.catalogue(p[0]) : null;
+    const fr = frameRoute(new URL(path, "http://demo").pathname);
+    if (fr?.what === "layout" && !fr.rest) return this.layout(fr.id, fr.version, (b.texts ?? {}) as Record<string, string>);
+    // A frame's review takes a project's two-part id too (frameRoute); a template's or bio's id is one segment.
+    if (fr?.what === "review" && !fr.rest) return this.decide(this.catalogue("frames")!.list, "frame", fr.id, fr.version, b);
+    const cat = p.length === 4 && p[0] !== "frames" && p[3] === "review" ? this.catalogue(p[0]) : null;
     if (cat) return this.decide(cat.list, cat.kind, p[1], Number(p[2]), b);
     if ((p[0] === "drafts" || p[0] === "samples") && p.length === 1) return fail(503, `${p[0] === "drafts" ? "Making a draft" : "Rendering samples"} needs a running argus-mint and a GPU`);
     if (p[0] === "projects" && p[2] === "files") return fail(503, "Authoring and reviewing a teaser project need a running argus-mint");
     if (p[0] === "projects" && p.length > 2)
       return fail(503, "Rendering and reviewing backgrounds, making teaser drafts and training identities need a running argus-mint");
-    if (p[0] === "frames" && p[3] === "preview") return fail(503, "The frame preview is drawn by a running argus-mint");
+    if (fr?.what === "preview" && !fr.rest) return fail(503, "The frame preview is drawn by a running argus-mint");
     return fail(404, "not found");
   }
 
@@ -313,6 +376,11 @@ export class DemoMint {
   }
 
   private review(d: DraftDetail, b: Record<string, unknown>): DemoResponse {
+    if (b.image_sha256 !== undefined && b.image_sha256 !== null && (typeof b.image_sha256 !== "string" || !/^[0-9a-f]{64}$/.test(b.image_sha256)))
+      return fail(422, "image_sha256 must be 64 lowercase hex digits");
+    if (d.status === "published") return fail(409, "this draft is already published");
+    if (b.image_sha256 != null && b.image_sha256 !== d.draft.image_sha256)
+      return fail(409, "the card was redrawn since that image was shown: look at the new one and decide again");
     const role = String(b.role);
     if (d.status !== "pending" || !d.awaiting.includes(role)) return fail(409, `the ${role} can't review this draft now`);
     const approve = Boolean(b.approve);
@@ -379,7 +447,7 @@ export class DemoMint {
     for (const [slot, text] of Object.entries(texts)) {
       const box = entry.frame.texts?.[slot] as Box | undefined;
       if (!box) return fail(422, `no text slot ${slot}`);
-      if (text) slots[slot] = this.layouts.get(`${slot}\u0000${text.split(/\s+/).join(" ")}`) ?? approxLayout(box, text);
+      if (text) slots[slot] = this.layouts.get(layoutKey(id, version, slot, text.split(/\s+/).join(" "))) ?? approxLayout(box, text);
     }
     return ok({ width: entry.width, height: entry.height, slots } as FrameLayout);
   }

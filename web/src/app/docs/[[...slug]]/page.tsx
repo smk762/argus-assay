@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { DOC_PAGES, MINT, pagePath, shortSha, sourceUrl } from "@/lib/mintDocs";
 import { docTitle, renderMintDoc } from "@/lib/mintMarkdown";
 import { MINT_PYPI_URL } from "@/lib/demo";
+import { pageMetadata } from "@/lib/siteMetadata";
 
 /**
  * argus-mint's docs, imported at the pinned commit (docs/mint/, `make docs-pull`) and rendered on the
@@ -35,7 +36,7 @@ const pageFor = (slug: string[] | undefined) => DOC_PAGES.find((p) => p.slug ===
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const page = pageFor((await params).slug);
   if (!page) return {};
-  return { title: `${docTitle(await readDoc(page.file), page.label)} · argus-mint docs · Argus Assay` };
+  return pageMetadata(`${docTitle(await readDoc(page.file), page.label)} · argus-mint docs · Argus Assay`, pagePath(page.slug));
 }
 
 const LINK = "underline decoration-base-600 underline-offset-2 hover:text-text-primary";

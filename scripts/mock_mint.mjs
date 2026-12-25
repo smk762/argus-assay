@@ -9,6 +9,9 @@
 // thumbnails of a subset). A draft from it records the entry, but keeps the pending draft's image.
 // It checks no token and no signature, and composites nothing (a frame preview returns a
 // recorded framed image). Its /health says `mock: true`, which offers "Approve as demo owner".
+// Since it checks nothing, it listens on loopback only (MOCK_HOST; a container sets 0.0.0.0 and publishes the port
+// on the host's loopback), answers CORS only for assay's own origins (MOCK_ORIGINS, comma-separated) and takes a
+// write (a JSON POST) only from one of them.
 import { createServer } from "node:http";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
@@ -21,6 +24,9 @@ import { MockTeasers } from "./mock_teasers.mjs";
 const root = process.env.MOCK_FIXTURE ? resolve(process.env.MOCK_FIXTURE) : join(dirname(fileURLToPath(import.meta.url)), "..", "fixture");
 const port = Number(process.env.MOCK_PORT ?? 8108);
 const STEP_MS = Number(process.env.MOCK_STEP_MS ?? 1500);
+// pack-argus-assay-aab5160f94: not every interface, and not every page the user has open, can drive it.
+const host = process.env.MOCK_HOST || "127.0.0.1";
+const origins = new Set((process.env.MOCK_ORIGINS || "http://localhost:3108,http://127.0.0.1:3108").split(",").map((o) => o.trim()).filter(Boolean));
 const read = (rel) => JSON.parse(readFileSync(join(root, rel), "utf8"));
 const png = (rel) => readFileSync(join(root, rel));
 
@@ -46,13 +52,17 @@ for (const item of [...read("drafts.json").items].reverse()) {
   drafts.set(item.id, read(`drafts/${item.id}.json`));
   images.set(item.id, { image: png(`drafts/${item.id}/image.png`), art: png(`drafts/${item.id}/art.png`) });
 }
-// Recorded layouts (Pillow's, from argus-mint), reused when a slot's text matches exactly.
-const recordedLayouts = new Map(); // `${slot}\u0000${text}` -> slot layout
+// Recorded layouts (Pillow's, from argus-mint), reused when that frame's slot text matches exactly.
+// The key includes the frame: the same slot and words on another frame are a different placement
+// (lib/demoMint.ts layoutKey is the same).
+const recordedLayouts = new Map(); // `${frame}@${version}\u0000${slot}\u0000${text}` -> slot layout
 for (const id of drafts.keys()) {
   const f = join(root, "drafts", id, "layout.json");
   if (!existsSync(f)) continue;
+  const frame = drafts.get(id)?.draft?.frame;
+  if (!frame) continue;
   for (const [slot, l] of Object.entries(JSON.parse(readFileSync(f, "utf8")).slots ?? {})) {
-    recordedLayouts.set(`${slot}\u0000${l.lines.map((x) => x.text).join(" ")}`, l);
+    recordedLayouts.set(`${frame.id}@${frame.version}\u0000${slot}\u0000${l.lines.map((x) => x.text).join(" ")}`, l);
   }
 }
 
@@ -95,17 +105,21 @@ for (const job of read("samples.json").items) {
   }
 }
 // Backgrounds, teaser drafts, the tracker, posts and training: what the fixture recorded, writes in memory.
-const teasers = new MockTeasers(root, drafts, images);
+const teasers = new MockTeasers(root, drafts, images, { projects, frames });
 const template = [...samples.values()][0];
 const published = [...drafts.values()].find((d) => d.published)?.published;
 const pendingId = [...drafts.values()].find((d) => d.status === "pending")?.id;
+// A new draft starts from the pending draft as recorded, not as the session has since edited it.
+const pendingAsRecorded = pendingId && structuredClone(drafts.get(pendingId));
 const id16 = () => randomBytes(8).toString("hex");
 const now = () => new Date().toISOString();
 
 function send(res, status, body, type = "application/json") {
+  const origin = res.req.headers.origin;
   res.writeHead(status, {
     "Content-Type": type,
-    "Access-Control-Allow-Origin": "*",
+    ...(origin && origins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+    Vary: "Origin",
     "Access-Control-Allow-Headers": "Authorization, Content-Type",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   });
@@ -136,7 +150,11 @@ function summary(d) {
   };
 }
 
-function review(d, role, approve, by, note) {
+const STALE_IMAGE = "the card was redrawn since that image was shown: look at the new one and decide again";
+
+function review(d, role, approve, by, note, imageSha256) {
+  if (d.status === "published") return "this draft is already published";
+  if (imageSha256 != null && imageSha256 !== d.draft.image_sha256) return STALE_IMAGE;
   // Only reviews of the current image count, as in argus-mint.
   if (d.status !== "pending" || !d.awaiting.includes(role)) return `the ${role} can't review this draft now`;
   d.draft.reviews = [...(d.draft.reviews ?? []), { role, decision: approve ? "approved" : "rejected", by, at: now(), image_sha256: d.draft.image_sha256, note }];
@@ -147,19 +165,39 @@ function review(d, role, approve, by, note) {
 
 const catalogue = { templates: [templates, "template"], frames: [frames, "frame"], bios: [bios, "bio"] };
 
+// A frame route: `/frames/<id>/<version>/<what>[/<rest>]`. A project's own frame is `<project>/<name>` (wire 1.16),
+// sent with the `/` plain or as `%2F`; argus-mint routes on the decoded path, and the version (digits) followed by a
+// fixed word parses only one way. lib/demoMint.ts frameRoute is the same (parity.test.ts, frameIds.test.ts).
+const FRAME_ROUTE = /^\/frames\/([a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)?)\/(\d+)\/([a-z]+)(?:\/(.+))?$/;
+function frameRoute(pathname) {
+  let path;
+  try {
+    path = decodeURIComponent(pathname);
+  } catch {
+    return null;
+  }
+  const m = FRAME_ROUTE.exec(path);
+  return m ? { id: m[1], version: Number(m[2]), what: m[3], rest: m[4] ?? "" } : null;
+}
+/** A frame's files in the fixture (and the tape): `frames/<id>/<version>/`, a project's frame in nested directories. */
+const frameDir = (id, version) => join(root, "frames", ...id.split("/"), String(version));
+
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://mock");
   const p = url.pathname.split("/").filter(Boolean);
+  const fr = frameRoute(url.pathname);
   if (req.method === "OPTIONS") return send(res, 204, "", "text/plain");
   try {
     if (req.method === "GET") {
       if (url.pathname === "/health") return send(res, 200, health);
       if (p.length === 1 && catalogue[p[0]]) return send(res, 200, catalogue[p[0]][0]);
-      if (p[0] === "frames" && p[3] === "overlay") return send(res, 200, png(`frames/${p[1]}/${p[2]}/overlay.png`), "image/png");
-      if (p[0] === "frames" && p[3] === "fonts") {
-        const rel = p.slice(4).map(decodeURIComponent).join("/");
-        const file = join(root, "frames", p[1], p[2], "fonts", rel);
-        return rel.includes("..") || !existsSync(file) ? fail(res, 404, "no such font") : send(res, 200, readFileSync(file), "font/ttf");
+      if (fr?.what === "overlay" && !fr.rest) {
+        const file = join(frameDir(fr.id, fr.version), "overlay.png");
+        return existsSync(file) ? send(res, 200, readFileSync(file), "image/png") : fail(res, 404, "no frame");
+      }
+      if (fr?.what === "fonts" && fr.rest) {
+        const file = join(frameDir(fr.id, fr.version), "fonts", fr.rest);
+        return fr.rest.includes("..") || !existsSync(file) ? fail(res, 404, "no such font") : send(res, 200, readFileSync(file), "font/ttf");
       }
       if (url.pathname === "/library") return library ? send(res, 200, library) : fail(res, 404, "no pre-rendered library is served here");
       if (p[0] === "library" && p[2] === "image") {
@@ -189,6 +227,13 @@ createServer(async (req, res) => {
       if (project) return send(res, project.status, project.body);
       return fail(res, 404, "not found");
     }
+    // pack-argus-assay-20f68c6730: CORS only hides the answer; a cross-site form post (text/plain, no preflight)
+    // still runs. So a write must come from one of assay's origins and be JSON, which no page elsewhere can send
+    // without a preflight this mock refuses. A browser always sends Origin on a POST; a client that sends none
+    // (curl, a script) says which page it stands for with -H "Origin: ...".
+    const origin = req.headers.origin;
+    if (!origin || !origins.has(origin)) return fail(res, 403, `writes are taken only from assay's origins (MOCK_ORIGINS), not ${origin ?? "a request with no Origin"}`);
+    if (!/^application\/json\s*(?:;|$)/i.test(req.headers["content-type"] ?? "")) return fail(res, 415, "a write's body is application/json");
     const b = await body(req);
     const authored = projects.post(url.pathname, b);
     if (authored) return send(res, authored.status, authored.body);
@@ -200,7 +245,9 @@ createServer(async (req, res) => {
       if (b.library != null && !library) return fail(res, 503, "no pre-rendered library is served here (ARGUS_MINT_LIBRARY_DIR)");
       if (b.library != null && !entry) return fail(res, 404, `no library entry ${b.library}`);
       if (entry && b.model != null && b.model !== entry.model) return fail(res, 422, `library entry ${entry.id} was rendered with ${entry.model}`);
-      const base = structuredClone(drafts.get(pendingId));
+      // Another recording (MOCK_FIXTURE) may have no pending draft to clone: say so, not a TypeError's 500.
+      if (!pendingAsRecorded) return fail(res, 503, "the fixture has no pending draft to clone");
+      const base = structuredClone(pendingAsRecorded);
       const id = id16();
       Object.assign(base.draft, { name: b.name, to: b.to, texts: b.texts ?? {}, created_at: now(), reviews: [], library: entry?.id ?? null });
       if (entry) Object.assign(base.draft.request, { model: entry.model, variables: entry.variables, seed: entry.seed });
@@ -225,17 +272,19 @@ createServer(async (req, res) => {
     if (p[0] === "drafts" && p[2] === "review") {
       const d = drafts.get(p[1]);
       if (!d) return fail(res, 404, "no draft");
-      const problem = review(d, b.role, b.approve, b.role === "owner" ? d.draft.to : b.by, b.note ?? "");
+      if (b.image_sha256 !== undefined && b.image_sha256 !== null && (typeof b.image_sha256 !== "string" || !/^[0-9a-f]{64}$/.test(b.image_sha256)))
+        return fail(res, 422, "image_sha256 must be 64 lowercase hex digits");
+      const problem = review(d, b.role, b.approve, b.role === "owner" ? d.draft.to : b.by, b.note ?? "", b.image_sha256);
       return problem ? fail(res, 409, problem) : send(res, 200, d);
     }
-    if (p[0] === "frames" && p[3] === "layout") {
-      const entry = frames.find((e) => e.frame.id === p[1] && e.frame.version === Number(p[2]));
+    if (fr?.what === "layout" && !fr.rest) {
+      const entry = frames.find((e) => e.frame.id === fr.id && e.frame.version === fr.version);
       if (!entry) return fail(res, 404, "no frame");
       const slots = {};
       for (const [slot, text] of Object.entries(b.texts ?? {})) {
         const box = entry.frame.texts?.[slot];
         if (!box) return fail(res, 422, `no text slot ${slot}`);
-        if (text) slots[slot] = recordedLayouts.get(`${slot}\u0000${text.split(/\s+/).join(" ")}`) ?? approxLayout(box, text);
+        if (text) slots[slot] = recordedLayouts.get(`${fr.id}@${fr.version}\u0000${slot}\u0000${text.split(/\s+/).join(" ")}`) ?? approxLayout(box, text);
       }
       return send(res, 200, { width: entry.width, height: entry.height, slots });
     }
@@ -275,14 +324,19 @@ createServer(async (req, res) => {
       const d = drafts.get(p[1]);
       if (!d) return fail(res, 404, "no draft");
       if (d.status !== "approved") return fail(res, 409, "the card image still needs approval");
+      // Checked before the draft changes, so a fixture without a published result leaves it as it was.
+      if (!published) return fail(res, 503, "the fixture has no published result to reuse");
       d.published = { ...structuredClone(published), reviews: d.draft.reviews };
       d.published.metadata.name = d.draft.name;
       d.status = "published";
       return send(res, 200, d);
     }
-    if (p.length === 4 && catalogue[p[0]] && p[3] === "review") {
-      const [list, kind] = catalogue[p[0]];
-      const entry = list.find((e) => e[kind].id === p[1] && e[kind].version === Number(p[2]));
+    // A frame's review takes a project's two-part id too (frameRoute); a template's or bio's id is one segment.
+    const decision = fr?.what === "review" && !fr.rest ? { plural: "frames", id: fr.id, version: fr.version }
+      : p.length === 4 && p[0] !== "frames" && catalogue[p[0]] && p[3] === "review" ? { plural: p[0], id: p[1], version: Number(p[2]) } : null;
+    if (decision) {
+      const [list, kind] = catalogue[decision.plural];
+      const entry = list.find((e) => e[kind].id === decision.id && e[kind].version === decision.version);
       if (!entry) return fail(res, 404, `no ${kind}`);
       // As argus-mint's wire: "approve" or "retire", nothing else (lib/demoMint.ts says the same).
       if (b.decision !== "approve" && b.decision !== "retire") return fail(res, 422, 'decision must be "approve" or "retire"');
@@ -294,6 +348,8 @@ createServer(async (req, res) => {
       return send(res, 200, { kind, id: obj.id, version: obj.version, status: obj.status, hash: entry.hash, file: entry.file });
     }
     if (url.pathname === "/samples") {
+      // argus-mint's SampleRequest: 1 to 12 renders (a count of 0 would leave the job running for good).
+      if (b.count !== undefined && !(Number.isInteger(b.count) && b.count >= 1 && b.count <= 12)) return fail(res, 422, "count must be a whole number from 1 to 12");
       const id = id16();
       const job = { id, status: "running", created_at: now(), finished_at: null, error: null, request: { count: 4, variables: {}, seed: 0, name: "Sample", texts: {}, ...b }, items: [] };
       samples.set(id, job);
@@ -311,7 +367,7 @@ createServer(async (req, res) => {
       }
       return send(res, 202, job);
     }
-    if (p[0] === "frames" && p[3] === "preview") {
+    if (fr?.what === "preview" && !fr.rest) {
       const any = [...sampleImages.entries()].find(([k]) => k.endsWith("/framed"));
       return any ? send(res, 200, any[1], "image/png") : fail(res, 404, "no recorded framed image");
     }
@@ -319,4 +375,4 @@ createServer(async (req, res) => {
   } catch (e) {
     return fail(res, 500, String(e));
   }
-}).listen(port, () => console.log(`mock argus-mint on http://localhost:${port} (fixture: ${root}${existsSync(root) ? "" : " MISSING"})`));
+}).listen(port, host, () => console.log(`mock argus-mint on http://${host}:${port} (fixture: ${root}${existsSync(root) ? "" : " MISSING"})`));

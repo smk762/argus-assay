@@ -1,17 +1,12 @@
 {
+  "service_version": "1.1",
   "service": "argus-mint",
-  "version": "0.2.3.dev38+gcb910c67c",
-  "wire_version": "1.15",
-  "read_only": false,
-  "network": "base_sepolia",
-  "chain_id": 84532,
-  "card": "0xCAa3573b5550870A5e15C47c650b8700D70a8fA7",
-  "consumer": "argus-mint",
-  "reviewers": [
-    "moderator",
-    "owner"
-  ],
-  "siwe_domain": "localhost:3108",
+  "version": "0.5.1.dev15+g0845c2cd2",
+  "status": "ok",
+  "started_at": "2026-12-25T06:18:55Z",
+  "wire": {
+    "wire_version": "1.23"
+  },
   "capabilities": {
     "create_drafts": true,
     "write_bios": true,
@@ -23,7 +18,7 @@
     "library": true,
     "edit_text": true,
     "auto_moderate": false,
-    "check_templates": true,
+    "check_templates": false,
     "author_catalogue": true,
     "backgrounds": true,
     "teasers": true,
@@ -31,6 +26,39 @@
     "identity_training": false,
     "identity_check": false
   },
+  "checks": {
+    "darkroom": {
+      "ok": true,
+      "detail": null,
+      "latency_ms": 0.8,
+      "required": true
+    },
+    "writer": {
+      "ok": true,
+      "detail": null,
+      "latency_ms": 0.8,
+      "required": true
+    },
+    "ipfs": {
+      "ok": true,
+      "detail": null,
+      "latency_ms": 0.8,
+      "required": true
+    }
+  },
+  "read_only": false,
+  "build": null,
+  "peer": null,
+  "wire_version": "1.23",
+  "network": "base_sepolia",
+  "chain_id": 84532,
+  "card": "0xCAa3573b5550870A5e15C47c650b8700D70a8fA7",
+  "consumer": "argus-mint",
+  "reviewers": [
+    "moderator",
+    "owner"
+  ],
+  "siwe_domain": "localhost:3108",
   "backends": {
     "darkroom": true,
     "writer": true,

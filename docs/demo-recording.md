@@ -4,6 +4,21 @@ The hosted demo (`make pages`, for assay.dragonhound.dev) replays a **data tape*
 
 `fixture/` is recorded by `scripts/record_demo.py`: argus-mint's real server (`argus-mint serve`, in-process), walked through every review state. With stand-in backends it makes the **Sample data** tape; with the GPU host's darkroom and Ollama it makes a **Recorded** one. `fixture/provenance.json` tells `make tape` which. This page says what each is, and how to record. Every render, pin and on-chain step needs the maintainer's approval first.
 
+### The re-record at argus-mint `0845c2c` (0.5.1.dev15, wire 1.23), 2026-12-25
+
+Recorded with `--real --cache --reject-notes --no-render`: no render ran and no bio was written. Every draft's `made_with` and `fixture/health.json` are `0.5.1.dev15+g0845c2cd2`.
+
+- **Text verdicts (`verdicts.json`):** SingGuard verdicts from a `recorded` fixture (or earlier `--cache` runs) are reused while the text's sha256 and the policy match, as argus-mint's own `fresh_verdicts` holds them across restarts. A `sample` fixture's stand-in verdicts are never read, and `unchecked` is never cached.
+- **Unchanged:** all 22 card renders, both sample images, the six backgrounds, T1's art, the 22 bios and the five reject notes are reused from the cache.
+
+### The re-record at argus-mint `0ea42b2` (0.3.2.dev102, wire 1.19), 2026-12-09
+
+Recorded with `--real --cache --reject-notes --no-render`: no render ran. Every draft's `made_with` and `fixture/health.json` are `0.3.2.dev102+g0ea42b2a2`.
+
+- **Poses:** wire 1.19 adds the `pose` project file. The example project's `hand-raised` pose is recorded as a draft. No teaser links it yet, so T1 renders as before.
+- **Cache keys:** a scene's or identity's hash covers its approval, and the recording approves those files on the day it runs. So the hash in a background's or a teaser figure's request (`template_hash`) changes every recording day, and the cache missed all seven project renders. darkroom never receives that hash, so `cache_key` now leaves it out for the project's renders (`project_render_ids`). The seven cached renders were copied to their new keys from the requests the `fd7685e` fixture recorded.
+- **Unchanged:** all 22 card renders, both sample images, the six backgrounds and T1's art are byte-identical to the `fd7685e` fixture. The 22 bios and the five reject notes were reused from the cache, and no bio was written.
+
 ## The current tape: recorded 2026-11-16 (re-recorded on argus-mint 0.2.2)
 
 `scripts/record_demo.py --real` with the maintainer's approval, on argus-mint 0.2.2 (commit `aba0d2f`, wire 1.9, the commit `web/schema/pins.json` pins), with `--library` on argus-mint's v3 portrait library and `--cache`. Every draft records `made_with` (argus-mint's version, and darkroom's for a render). The re-record reused the first recording's choices: each render came out byte-identical at its pinned seed (the by-eye check carries over), the bios and the rejected cards' notes were offered from the first recording's accepted ones and checked again, and only the library card and the sample job's images are new. The first recording, on argus-mint 0.2.1.dev (commit `465d8ad`, wire 1.7), was made in bounded GPU windows (`--until`), resumed from `--cache`:
@@ -19,9 +34,9 @@ The hosted demo (`make pages`, for assay.dragonhound.dev) replays a **data tape*
 
 ## Teaser projects (from argus-mint 0.2.3.dev18, wire 1.11)
 
-`scripts/record_demo.py` authors argus-mint's neutral example project, `example-teasers` (a lighthouse on a stormy coast, from argus-mint's `projects/`), over HTTP as the moderator would from the project page: each of its 8 files is saved as a draft, so argus-mint checks it and SingGuard (darkroom's text pre-flight, under the project's `default` policy) judges its texts as it is saved: the title, both prompts of the scenes, the embodied identity's prompt, each line's text and published wording, and each teaser's alt text (9 texts). Then the project, the `keeper` identity, the `lamp-room` scene and the `keep-it-lit` line are approved; the rest stay drafts, so the teaser links can't be approved yet and the page shows argus-mint's refusal. No spoiler list is configured, so nothing is held. The fixture holds `projects.json` and `projects/example-teasers.json` and no other project, ever.
+`scripts/record_demo.py` authors argus-mint's neutral example project, `example-teasers` (a lighthouse on a stormy coast, from argus-mint's `projects/`), over HTTP as the moderator would from the project page: each of its 9 files is saved as a draft, so argus-mint checks it and SingGuard (darkroom's text pre-flight, under the project's `default` policy) judges its texts as it is saved: the title, both prompts of the scenes, the embodied identity's prompt, each line's text and published wording, the pose's description (since wire 1.19), and each teaser's alt text (10 texts). Then the project, the `keeper` identity, the `lamp-room` scene and the `keep-it-lit` line are approved; the rest stay drafts (the `hand-raised` pose too: no teaser of the example names it, so nothing is painted in it), so the teaser links can't be approved yet and the page shows argus-mint's refusal. No spoiler list is configured, so nothing is held. The fixture holds `projects.json` and `projects/example-teasers.json` and no other project, ever.
 
-A real (`--real`) run sends those 9 texts to darkroom's text check on the GPU host, besides the bios'. With stand-ins (`make record-dry`), the stand-in passes every text, so its verdicts are not SingGuard's and never go in the committed fixture.
+A real (`--real`) run sends those 10 texts to darkroom's text check on the GPU host, besides the bios'. With stand-ins (`make record-dry`), the stand-in passes every text, so its verdicts are not SingGuard's and never go in the committed fixture.
 
 ## A teaser's layers (from argus-mint 0.2.3.dev38, wire 1.15)
 
@@ -62,8 +77,7 @@ What is real and what isn't:
 
 **Text checks (darkroom `/preflight`, no GPU render):**
 - 22 bios.
-- 9 project texts, as in phase 1.
-- The teaser links v2's 2 alt texts, judged again because v2 is a new file: about 33 checks in all.
+- 9 project texts and the teaser links v2's 2 alt texts (11), plus the 22 bios: 33 checks. This is the `cb910c6` re-record. Phase 1 above counts the current project's 10 texts, alt texts included, and is not this total.
 
 **Not in this recording:**
 - curator, lens, forge and proof (no training step).
@@ -76,6 +90,25 @@ What is real and what isn't:
 
 `record_demo.py --until` and `--cache` resume as for cards.
 
+### The re-record at argus-mint `b0c308e` (0.3.1.dev4, wire 1.17), 2026-11-20
+
+Recorded with `--real --cache --reject-notes`, with the maintainer's approval for the new renders. The final run was `--no-render`: every render came from the cache.
+
+- **Cards and bios:** all 19 card renders and 22 bios from the cache. Harbour Bard's bio is new: an earlier run lost its cached bio to darkroom's `unchecked`, and the model wrote another, which passed every check.
+- **Backgrounds:** argus-mint #67 changed `lamp-room`'s file, and with it the scene's hash, which is part of the cache key. So all six backgrounds rendered again, at the same seeds. Each came out byte-identical to the `cb910c6` recording, since the box isn't part of darkroom's request.
+- **T1:** under #67's box (`y: 512`, `height: 512`), three of four tries cut the keeper's head off at the box's top edge. argus-mint #72 moved the box to `{x: 128, y: 256, width: 272, height: 768}`. T1 at its first derived seed (1493373799) is one adult keeper, standing whole inside the box, checked by eye.
+- **T2** is now in the project's own frame, `example-teasers/harbour-feed` (with its effects). The recorder copies the project's `frames/` into the server's project directory, marked approved like the global frames, because a project's frames have no editor over HTTP.
+- **`unchecked`:** darkroom answers this when SingGuard gave no verdict. It is not a judgement of the text, so the recorder now asks again, up to 3 times, with the same text and policy.
+
+### The re-record at argus-mint `fd7685e` (0.3.1.dev18, wire 1.17), 2026-11-23
+
+Recorded with `--real --cache --reject-notes`. The wire schema and the imported docs are unchanged from `b0c308e` (wire 1.17). Every draft's `made_with` and `fixture/health.json` are `0.3.1.dev18+gfd7685ed7`.
+
+- **Cards:** 21 of the 22 card renders are byte-identical to the `b0c308e` fixture. Brass Butler's seeds 8502 and 3943511226 were omitted (`sfw-exposed`); seed 2665159690 passed and is the published card: one brass automaton, checked by eye. Both omitted records were purged (`f14e59586dc84048841084f55eae48e2`, `18b4cc441cb44d0c9d3feb36a7816dca`).
+- **Bios:** the card bios were offered from the previous recording's cache and checked again by darkroom. The sample job's two bios were written on this run.
+- **Reject notes:** the five rejected cards' art is unchanged, so the notes written for those renders were reused.
+- **Backgrounds, T1, samples:** all six backgrounds, T1's art (seed 1493373799) and both sample images are byte-identical to the `b0c308e` recording. No figure in a background. T1 is one adult keeper, standing whole. T2 renders nothing.
+
 ## What the sample tape is
 
 `make sample-fixture` (no GPU, no network):
@@ -87,7 +120,7 @@ What is real and what isn't:
 | Card images | Baked by argus-mint (Pillow) in the `card-green` frame | Real |
 | Reviews | Moderator `moderator-1`; owner signatures (SIWE) from Anvil's public default account #2 | Real flow, public test key |
 | Pins | `LocalPinner`: CIDs computed locally, nothing on IPFS | Stand-in |
-| Voucher | EIP-712, signed by Anvil's public default account #1, for the demo Card contract's address on Base Sepolia (chain id 84532) | Real signature, test key, never submitted |
+| Voucher | EIP-712, signed by Anvil's public default account #1, for the demo Card contract's address on Base Sepolia (chain id 84532). That account is a published key and must hold no role on the contract: confirm that on the contract before a recording, and never grant it the signer role. A card that is actually minted uses a fresh throwaway signer (Chain, below) | Real signature, published test key, never submitted |
 
 Nothing in it was pinned or minted. The addresses it carries are on the allowlist in `scripts/make_tape.mjs`, each with its reason. The tape refuses any other address, and anything that looks like a key, a token, an RPC URL, a LAN address, an internal hostname or a home path.
 
@@ -129,7 +162,7 @@ All of it stays in the tab until a reload.
 
 ## Recording
 
-One command, from this repo, with an argus-mint checkout at the pinned commit (`MINT`, default `../argus-mint`; `web/schema/pins.json`, now `aba0d2f`, 0.2.2, wire 1.9):
+One command, from this repo, with an argus-mint checkout at the pinned commit (`MINT`, default `../argus-mint`; `web/schema/pins.json`, now `fd7685e`, 0.3.1.dev18, wire 1.17):
 
 ```sh
 make record MINT=<argus-mint checkout> DARKROOM_URL=<GPU host's argus-darkroom> OLLAMA_URL=<GPU host's Ollama>
@@ -149,12 +182,12 @@ What `--real` does:
 ### 2. Renders (GPU host)
 - argus-darkroom on the GPU host, demo-portrait's checkpoint `sdxl/aureanuanceXL_v2`. 20 drafts and a two-card sample job: 22 renders at 1152x896, 25 steps (only the ones not in the cache, with `--cache`). The library card is not rendered.
 - The run starts no GPU work from :50 to :05 (a scheduled job has the GPU then), waits while darkroom is busy, and retries a render that ran out of memory (60 s apart, up to 5 times). It prints the record ids of any renders darkroom refused, to purge one by one.
-- **Re-rolls:** run `scripts/record_demo.py` directly (the `RECORD` line in the Makefile) with `--cache DIR`, which keeps every render and reuses one made for the same request, and `--seed "Card Name=SEED"` for each card to render again. A teaser's figure is re-rolled with `--teaser-seed T1=SEED`: argus-mint derives that seed from the project, the teaser and the background's sha256, so the recorder sets it in its place (the next of argus-mint's derived seeds, say), and the draft records the seed it was painted at. A change to the render template changes every request, so it re-renders everything. `--no-render` (with `--cache`) makes no render at all: a request not in the cache stops the run, naming it, so a bios-only run can't reach the GPU. Refusals are cached too, so a replay takes the same retry path. `--reject-notes DIR` writes each rejected card's image to `DIR/<card>.png` and waits for the moderator's note in `DIR/<card>.txt`, so every note says what is wrong with that render; a note is reused on a later run only while the card's art is unchanged. Never pass `--reject-notes` to a stand-in dry run: its art never matches a recorded note's, so the run deletes that note and waits for a new one.
+- **Re-rolls:** run `scripts/record_demo.py` directly (the `RECORD` line in the Makefile) with `--cache DIR`, which keeps every render and reuses one made for the same request, and `--seed "Card Name=SEED"` for each card to render again. A teaser's figure is re-rolled with `--teaser-seed T1=SEED`: argus-mint derives that seed from the project, the teaser and the background's sha256, so the recorder sets it in its place (the next of argus-mint's derived seeds, say), and the draft records the seed it was painted at. A change to the render template changes every request, so it re-renders everything. A project render (a background, a teaser's figure) is keyed without its scene's or identity's hash, which changes with each day's approval. `--no-render` (with `--cache`) makes no render at all: a request not in the cache stops the run, naming it, so a bios-only run can't reach the GPU. Refusals are cached too, so a replay takes the same retry path. `--reject-notes DIR` writes each rejected card's image to `DIR/<card>.png` and waits for the moderator's note in `DIR/<card>.txt`, so every note says what is wrong with that render; a note is reused on a later run only while the card's art is unchanged. When the art has changed, the previous note is moved aside to `DIR/<card>.txt.bak` (a numbered `.bak` if that name is taken) and the run waits for a new one. Never point a stand-in dry run at the notes directory a real recording uses: its art never matches, so the run sets that note aside and waits.
 - **Licences to check before publishing renders:**
   - The SDXL finetunes inherit CreativeML Open RAIL++-M, plus each author's own terms on Civitai.
   - FLUX.1 [dev] is under Black Forest Labs' non-commercial licence (only in the library's existing images).
   - The card frame fonts are SIL OFL.
-- **Time:** about half a minute per image. Six renders and a retry or two is 3 to 5 minutes, plus model loads.
+- **Time:** about half a minute per image. Twenty-two renders at 1152×896, plus a retry or two, is about 11 minutes when the cache holds none of them, plus model loads. `--cache` skips the ones already recorded.
 - **Cost:** the GPU host's power only.
 
 Not part of `make record` (it keeps local pins and the test-key voucher), and each needs its own approval:
@@ -184,9 +217,9 @@ Not part of `make record` (it keeps local pins and the test-key voucher), and ea
 | Step | GPU time | Cost |
 |---|---|---|
 | Bios (15 to 25 calls, text checks) | 1 to 3 min | none |
-| Renders (6, plus retries) | 3 to 5 min | GPU host power |
+| Renders (22 at 1152×896, plus retries; fewer when `--cache` already holds them) | about 11 min when none are cached | GPU host power |
 | Model loads (SDXL and the 12B model, more if they can't share VRAM and swap per card) | 1 to 5 min | none |
-| **Total** | **about 10 min (6 to 15)** | GPU host power |
+| **Total** | **about 15 min when the cache is empty (the 22 renders are most of it); less with `--cache`** | GPU host power |
 | Pins (optional) | none | none (Kubo or the Pinata free tier) |
 | Chain (optional, testnet) | none; about 5 min | none (faucet ETH) |
 | Tape, pages and checks | none; about half an hour of work | none |

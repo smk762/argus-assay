@@ -20,10 +20,12 @@
 //
 //   node scripts/csp.mjs [outDir]   (run by `npm run build:pages`)
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const INLINE_SCRIPT = /<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
+// An inline script is one with no `src` attribute. The name must stand alone: `data-src=` doesn't make a script external.
+const INLINE_SCRIPT = /<script\b(?![^>]*\ssrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi;
 
 /** @param {string} html @returns {string[]} CSP hash sources for each non-empty inline script. */
 export function inlineScriptHashes(html) {
@@ -36,12 +38,15 @@ export function inlineScriptHashes(html) {
 
 /** @param {string | undefined} url @returns {string} The tape URL, which must be a same-origin path. */
 export function sameOriginTape(url) {
-  if (url && /^[a-z][a-z0-9+.-]*:|^\/\//i.test(url)) throw new Error(`csp: NEXT_PUBLIC_ASSAY_TAPE_URL must be a path on this site, not ${url}`);
+  // Resolved as a browser would, so `/\\host`, a tab or a newline (which the URL parser drops) can't reach another origin.
+  const base = "https://site.invalid";
+  if (url && new URL(url, base).origin !== base) throw new Error(`csp: NEXT_PUBLIC_ASSAY_TAPE_URL must be a path on this site, not ${url}`);
   return url || "/data-tape";
 }
 
 /**
- * @param {string} basePath NEXT_PUBLIC_BASE_PATH ("" at the root)
+ * @param {string} basePath the site's base path ("" at the root). The demo is served at the root: next.config sets no
+ *   basePath, so the build passes "". A subpath deploy would set Next's basePath and pass the same value here.
  * @returns {string} The inline script that registers the `default` Trusted Types policy. It returns
  *   an accepted URL unchanged: Turbopack finds its chunk scripts by their exact src attribute.
  */
@@ -54,12 +59,16 @@ export function trustedTypesPolicy(basePath = "") {
   );
 }
 
+// Cloudflare Web Analytics is on for the zone: Cloudflare adds its beacon tag at the edge, and the
+// tag loads this one script. It reports to this site's own /cdn-cgi/rum, so connect-src is unchanged.
+const BEACON = "https://static.cloudflareinsights.com";
+
 /** @param {string[]} hashes */
 export function policy(hashes) {
   const self = "'self'";
   return [
     "default-src 'self'",
-    `script-src 'self' ${hashes.join(" ")}`.trim(),
+    `script-src 'self' ${BEACON} ${hashes.join(" ")}`.trim(),
     "style-src 'self'",
     `img-src ${self}`,
     `connect-src ${self}`,
@@ -82,6 +91,7 @@ export function policy(hashes) {
  *   else first in <head>.
  */
 export function withCsp(html, basePath = "", themeScript = "") {
+  html = withoutCsp(html, basePath, themeScript);
   if (html.includes('http-equiv="Content-Security-Policy"')) throw new Error("page already has a CSP <meta>");
   const anchor = /<meta charset=[^>]*>/i.exec(html) ?? /<head[^>]*>/i.exec(html);
   if (!anchor) throw new Error("no <head> to put the CSP in");
@@ -90,6 +100,17 @@ export function withCsp(html, basePath = "", themeScript = "") {
   const theme = themeScript ? `<script src="${themeScript}"></script>` : "";
   const meta = `<meta http-equiv="Content-Security-Policy" content="${policy(inlineScriptHashes(tt + html))}"/>`;
   return html.slice(0, end) + meta + tt + theme + html.slice(end);
+}
+
+/**
+ * A page this step already rewrote, back as it was: its CSP <meta>, then the policy and theme scripts exactly as withCsp
+ * adds them. A second run over the same out/ then gives the same pages. Any other CSP <meta> stays, and withCsp refuses it.
+ */
+function withoutCsp(html, basePath, themeScript) {
+  const added = `<script>${trustedTypesPolicy(basePath)}</script>` + (themeScript ? `<script src="${themeScript}"></script>` : "");
+  const meta = /<meta http-equiv="Content-Security-Policy" content="[^"]*"\/>/.exec(html);
+  if (!meta || !html.startsWith(added, meta.index + meta[0].length)) return html;
+  return html.slice(0, meta.index) + html.slice(meta.index + meta[0].length + added.length);
 }
 
 // Response headers for hosts that read a _headers file. frame-ancestors only works as a header.
@@ -114,9 +135,26 @@ function htmlFiles(dir) {
     .map((e) => join(e.parentPath, e.name));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run as a script, however it was named: a relative path, a symlink, or a path a file URL escapes (a space, `#`, `%`)
+// all still run it. A check that missed them would exit 0 and ship the pages with no CSP at all.
+const isMain = () => {
+  try {
+    return !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+};
+
+if (isMain()) {
   const out = process.argv[2] ?? "out";
   if (process.env.NEXT_PUBLIC_ASSAY_STATIC !== "1" && process.env.ASSAY_STATIC !== "1") {
+    // An out/ that already holds pages is a deploy. Skipping here would ship them with no CSP
+    // and a green exit (pack-argus-assay-5759ae7045). An empty directory is not a deploy.
+    const pages = existsSync(out) ? htmlFiles(out) : [];
+    if (pages.length) {
+      console.error(`csp: ${pages.length} page(s) in ${out} but this is not the static demo build; refusing to ship pages with no Content-Security-Policy`);
+      process.exit(1);
+    }
     console.log("csp: skipped (not the static demo build)");
   } else {
     sameOriginTape(process.env.NEXT_PUBLIC_ASSAY_TAPE_URL);

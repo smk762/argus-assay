@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
-import { DocLink, DraftBadge, PageTitle, useLoad } from "@/components/bits";
+import { DocLink, DraftBadge, PageLoading, PageTitle, useLoad } from "@/components/bits";
 import { ExpandIcon } from "@/components/icons";
 import { Lightbox } from "@/components/Lightbox";
 import { Button, Notice, Spinner } from "@/components/ui";
@@ -17,7 +17,7 @@ import { when } from "@/lib/time";
 /** The queue; `?status=` picks the filter (so a draft's Back returns to it), and reading the query needs a Suspense boundary. */
 export default function QueuePage() {
   return (
-    <Suspense fallback={<Spinner />}>
+    <Suspense fallback={<PageLoading title="Review queue" />}>
       <Queue />
     </Suspense>
   );

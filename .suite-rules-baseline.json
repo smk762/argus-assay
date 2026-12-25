@@ -2,7 +2,76 @@
  "version": 1,
  "tools": {
   "ruff": "0.15.16",
-  "semgrep": "1.180.0"
+  "semgrep": "1.188.0",
+  "pyyaml": "6.0.4"
  },
- "entries": []
+ "rules": [
+  "admin-fail-open",
+  "agent-instruction-owners",
+  "agpl-import",
+  "blocking-in-async",
+  "compose-loopback",
+  "cortex-copy",
+  "cortex-fs-copy",
+  "data-path-join",
+  "dockerfile-user-copy",
+  "entrypoints-on-top",
+  "handler-scans-all",
+  "handrolled-health",
+  "missing-timeout",
+  "model-call-bypass",
+  "peer-url-fallback",
+  "predictable-tmp",
+  "request-path-to-fs",
+  "request-url-outbound",
+  "service-peer-label",
+  "sibling-checkout-read",
+  "silent-except",
+  "token-compare",
+  "urllib-scheme-allowlist"
+ ],
+ "entries": [
+  {
+   "rule": "data-path-join",
+   "path": "scripts/record_demo.py",
+   "text": "(dst / file).write_bytes(data)",
+   "count": 1
+  },
+  {
+   "rule": "data-path-join",
+   "path": "scripts/record_demo.py",
+   "text": "d = json.loads((src_fixture / \"drafts\" / f\"{item['id']}.json\").read_text())[\"draft\"]",
+   "count": 1
+  },
+  {
+   "rule": "data-path-join",
+   "path": "scripts/record_demo.py",
+   "text": "data = (src_fixture / \"library\" / f\"{item['id']}.jpg\").read_bytes()",
+   "count": 1
+  },
+  {
+   "rule": "model-call-bypass",
+   "path": "scripts/record_demo.py",
+   "text": "r = self.client.post(f\"{self.base_url}/api/chat\", json=body)",
+   "count": 1
+  },
+  {
+   "rule": "model-call-bypass",
+   "path": "scripts/record_demo.py",
+   "text": "self.client.post(f\"{self.base_url}/api/chat\", json={\"model\": model, \"messages\": [], \"keep_alive\": 0})",
+   "count": 1
+  },
+  {
+   "rule": "peer-url-fallback",
+   "path": "scripts/record_demo.py",
+   "text": "ap.add_argument(\"--darkroom\", default=os.environ.get(\"DARKROOM_URL\", \"\"), help=\"argus-darkroom (default $DARKROOM_URL)\")",
+   "count": 1
+  },
+  {
+   "rule": "peer-url-fallback",
+   "path": "scripts/record_demo.py",
+   "text": "ap.add_argument(\"--ollama\", default=os.environ.get(\"OLLAMA_URL\", \"\"), help=\"Ollama (default $OLLAMA_URL)\")",
+   "count": 1
+  }
+ ]
 }

@@ -6,21 +6,29 @@ import {
   checkTemplate,
   createDraft,
   decide,
+  fetchTrainingCandidate,
+  getProject,
+  getProjects,
   makeTeaserDraft,
   moderatorReview,
   readError,
   rerunIdentityCheck,
   resetHealthMemo,
   reviewBackground,
+  ReviewedContentChanged,
   reviewProjectFile,
   saveProjectFile,
   startBackgrounds,
   startTrainingStep,
+  trainingCandidate,
 } from "./api";
 import type { Health } from "./types";
 
-const health = (caps: Partial<Health["capabilities"]>) =>
-  ({ capabilities: { create_drafts: false, moderate: false, owner_review: false, publish: false, write_bios: false, ...caps } }) as Health;
+const health = (caps: Partial<Health["capabilities"]>, wire_version?: string) =>
+  ({
+    ...(wire_version !== undefined ? { wire_version } : {}),
+    capabilities: { create_drafts: false, moderate: false, owner_review: false, publish: false, write_bios: false, ...caps },
+  }) as Health;
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -56,13 +64,52 @@ describe("writes are gated on /health before they reach the wire", () => {
   });
 });
 
+describe("moderatorReview binds to the shown image on wire 1.23+", () => {
+  const sha = "a".repeat(64);
+  it("sends image_sha256 when /health reports wire 1.23 or newer", async () => {
+    for (const wire of ["1.23", "1.24", "2.0"]) {
+      const fetch = vi.fn(async () => new Response(JSON.stringify({ status: "pending" }), { status: 200 }));
+      vi.stubGlobal("fetch", fetch);
+      vi.stubGlobal("sessionStorage", { getItem: () => "tok", setItem: () => {}, removeItem: () => {} });
+      resetHealthMemo(health({ moderate: true }, wire));
+      await moderatorReview("d1", true, "mod", "looks good", sha);
+      const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+      expect(url).toMatch(/\/drafts\/d1\/review$/);
+      expect(JSON.parse(init.body as string), wire).toEqual({
+        role: "moderator",
+        approve: true,
+        by: "mod",
+        note: "looks good",
+        image_sha256: sha,
+      });
+    }
+  });
+
+  it("leaves image_sha256 out on older mints so unknown-field 422s cannot break moderator reviews", async () => {
+    for (const wire of ["1.22", "1.19", "1.9", undefined]) {
+      const fetch = vi.fn(async () => new Response(JSON.stringify({ status: "pending" }), { status: 200 }));
+      vi.stubGlobal("fetch", fetch);
+      vi.stubGlobal("sessionStorage", { getItem: () => "tok", setItem: () => {}, removeItem: () => {} });
+      resetHealthMemo(health({ moderate: true }, wire));
+      await moderatorReview("d1", false, "mod", "wrong pose", sha);
+      const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+      expect(JSON.parse(init.body as string), String(wire)).toEqual({
+        role: "moderator",
+        approve: false,
+        by: "mod",
+        note: "wrong pose",
+      });
+    }
+  });
+});
+
 describe("teaser project writes are gated on author_catalogue", () => {
   it("sends neither a save nor a review where the server can't author, even with every other capability", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
     resetHealthMemo(health({ moderate: true, review_catalogue: true, create_drafts: true, author_catalogue: false }));
     await expect(saveProjectFile("p", "line", "a", 1, { text: "x" })).rejects.toBeInstanceOf(CapabilityRefused);
-    await expect(reviewProjectFile("p", "line", "a", 1, "approve", "me")).rejects.toBeInstanceOf(CapabilityRefused);
+    await expect(reviewProjectFile("p", "line", "a", 1, "approve", "me", "0xab")).rejects.toBeInstanceOf(CapabilityRefused);
     expect(fetch).not.toHaveBeenCalled();
   });
   it("saves {doc} with the moderator token, to the file's path", async () => {
@@ -76,13 +123,68 @@ describe("teaser project writes are gated on author_catalogue", () => {
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
     expect(JSON.parse(init.body as string)).toEqual({ doc: { prompt: "a lamp room" } });
   });
+  const project = (hash: string) => ({ id: "example-teasers", files: [{ kind: "teasers", id: "example-teasers", version: 1, hash }] });
   it("shows an approval refusal as argus-mint's message, word for word", async () => {
     const detail = "teasers link files that aren't approved: identity lamp v1, line every-boat v1";
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail }), { status: 409 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === "POST" ? new Response(JSON.stringify({ detail }), { status: 409 }) : new Response(JSON.stringify(project("0xab")), { status: 200 }),
+      ),
+    );
     resetHealthMemo(health({ author_catalogue: true }));
-    const refusal = reviewProjectFile("example-teasers", "teasers", "example-teasers", 1, "approve", "me");
+    const refusal = reviewProjectFile("example-teasers", "teasers", "example-teasers", 1, "approve", "me", "0xab");
     await expect(refusal).rejects.toBeInstanceOf(ApiError);
     await expect(refusal).rejects.toMatchObject({ message: detail, status: 409 });
+  });
+});
+
+// pack-argus-assay-e6d8598e49: a draft is saved in place, so a decision is for the content the reviewer was shown.
+describe("a project file's review is for the content the reviewer saw", () => {
+  const project = (hash: string) => ({ id: "p", files: [{ kind: "line", id: "a", version: 1, hash }] });
+  const serve = (hash: string) => {
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
+      new Response(JSON.stringify(init?.method === "POST" ? { status: "approved" } : project(hash)), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    resetHealthMemo(health({ author_catalogue: true }));
+    return fetch;
+  };
+  it("sends the decision when the file is still the one shown", async () => {
+    const fetch = serve("0xab");
+    await reviewProjectFile("p", "line", "a", 1, "approve", "me", "0xab");
+    expect(fetch.mock.calls.map(([url, init]) => `${init?.method ?? "GET"} ${new URL(url as string, "http://x").pathname}`)).toEqual([
+      "GET /projects/p",
+      "POST /projects/p/files/line/a/1/review",
+    ]);
+  });
+  it("sends nothing when the file was saved again since the page loaded", async () => {
+    const fetch = serve("0xcd");
+    await expect(reviewProjectFile("p", "line", "a", 1, "approve", "me", "0xab")).rejects.toBeInstanceOf(ReviewedContentChanged);
+    expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  });
+  it("reads /projects and /projects/{id} with the moderator token when set, so wire 1.23 includes draft files", async () => {
+    const projectBody = { id: "p", files: [{ kind: "line", id: "a", version: 1, status: "draft", hash: "0xab" }] };
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      const auth = (init?.headers as Record<string, string> | undefined)?.Authorization;
+      if (init?.method === "POST") return new Response(JSON.stringify({ status: "approved" }), { status: 200 });
+      // Wire 1.23: without the moderator token, draft projects and draft files are omitted.
+      const body = auth === "Bearer tok" ? projectBody : { id: "p", files: [], projects: [] };
+      return new Response(JSON.stringify("projects" in body ? body : { ...body, projects: [{ id: "p", title: "P", status: "draft" }] }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("sessionStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+    expect((await getProjects()).projects).toEqual([]);
+    expect(fetch.mock.calls[0]?.[1]).toBeUndefined();
+
+    vi.stubGlobal("sessionStorage", { getItem: () => "tok", setItem: () => {}, removeItem: () => {} });
+    resetHealthMemo(health({ author_catalogue: true }));
+    expect((await getProjects()).projects).toHaveLength(1);
+    expect((await getProject("p")).files).toHaveLength(1);
+    await reviewProjectFile("p", "line", "a", 1, "approve", "me", "0xab");
+    for (const [, init] of fetch.mock.calls.slice(1)) {
+      expect(((init as RequestInit | undefined)?.headers as Record<string, string> | undefined)?.Authorization).toBe("Bearer tok");
+    }
   });
 });
 
@@ -162,5 +264,43 @@ describe("errors", () => {
   it("reads FastAPI's detail, including structured ones", async () => {
     expect(await readError(new Response(JSON.stringify({ detail: "nope" }), { status: 409 }))).toBe("nope");
     expect(await readError(new Response(JSON.stringify({ detail: { error: "all rejected" } }), { status: 422 }))).toBe("all rejected");
+  });
+});
+
+// pack-argus-assay-230cd51fa1: a font's path stays under its frame's fonts route.
+describe("frameFont", () => {
+  it("refuses a path that would leave the frame's fonts", async () => {
+    const { frameFont } = await import("./api");
+    for (const font of ["../../../drafts/x/image", "fonts/../../layout", "./A.ttf", "fonts//A.ttf", "/A.ttf", "A.ttf/", ".."])
+      expect(() => frameFont("card-green", 1, font), font).toThrow(/outside its fonts/);
+    expect(frameFont("card-green", 1, "fonts/A B.ttf")).toMatch(/\/frames\/card-green\/1\/fonts\/fonts\/A%20B\.ttf$/);
+    expect(frameFont("card-green", 1, "..A.ttf")).toMatch(/\/fonts\/\.\.A\.ttf$/);
+  });
+});
+
+describe("training candidate images", () => {
+  it("fetches a candidate with the moderator token in Authorization, never in the URL, and returns an object URL", async () => {
+    vi.stubGlobal("sessionStorage", { getItem: () => "cand-secret-tok", setItem: () => {}, removeItem: () => {} });
+    const createSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:http://localhost/cand-7");
+    const fetch = vi.fn(async () => new Response(new Blob(["png-bytes"], { type: "image/png" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+    const url = await fetchTrainingCandidate("example-teasers", "keeper", 1, 7);
+    expect(url).toBe("blob:http://localhost/cand-7");
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    const [reqUrl, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(reqUrl).toMatch(/\/projects\/example-teasers\/identities\/keeper\/1\/training\/candidates\/7$/);
+    expect(reqUrl).not.toContain("cand-secret-tok");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer cand-secret-tok");
+    createSpy.mockRestore();
+  });
+
+  it("surfaces 401 and 403 refusals as ApiError with argus-mint's message", async () => {
+    vi.stubGlobal("sessionStorage", { getItem: () => "wrong-tok", setItem: () => {}, removeItem: () => {} });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail: "invalid moderator token" }), { status: 401 })));
+    await expect(fetchTrainingCandidate("example-teasers", "keeper", 1, 1)).rejects.toMatchObject({
+      message: "invalid moderator token",
+      status: 401,
+    });
+    expect(() => trainingCandidate("example-teasers", "keeper", 1, 1)).toThrow(ApiError);
   });
 });

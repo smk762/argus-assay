@@ -4,14 +4,14 @@
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
-import { DocLink, DraftBadge, Hash, INPUT, PageTitle, useLoad } from "@/components/bits";
+import { DocLink, DraftBadge, Hash, INPUT, PageLoading, PageTitle, useLoad } from "@/components/bits";
 import { AutoCheckPanel } from "@/components/AutoCheck";
 import { CardEditor } from "@/components/CardEditor";
 import { Posts, TeaserMade } from "@/components/TeaserDraft";
 import { StepNav } from "@/components/StepNav";
 import { useMint } from "@/components/MintProvider";
 import { Button, Card, Collapsible, Kv, Notice, SectionTitle, Spinner } from "@/components/ui";
-import { draftImage, getDraft, getDrafts, getFrames, moderatorReview, ownerChallenge, ownerReview, publishDraft } from "@/lib/api";
+import { ApiError, draftImage, getDraft, getDrafts, getFrames, moderatorReview, ownerChallenge, ownerReview, publishDraft } from "@/lib/api";
 import { awaitingText, canPublish, checkpointName, isAutoReview, loraText, madeWith, moderatorCanReview, ownerCanReview, shortAddress } from "@/lib/status";
 import { cardContractUrl, networkFor } from "@/lib/chain";
 import { draftHref, FILTERS, parseFilter, queuePosition } from "@/lib/queue";
@@ -21,7 +21,15 @@ import { when } from "@/lib/time";
 import type { DraftDetail } from "@/lib/types";
 import { connectWallet, hasWallet, sameAddress, signMessage } from "@/lib/wallet";
 
-function ModeratorPanel({ d, onDone }: { d: DraftDetail; onDone: (d: DraftDetail) => void }) {
+function ModeratorPanel({
+  d,
+  onDone,
+  onConflict,
+}: {
+  d: DraftDetail;
+  onDone: (d: DraftDetail) => void;
+  onConflict: (message: string) => Promise<void>;
+}) {
   const { health, hasToken } = useMint();
   const [by, setBy] = useState(readReviewer);
   const [note, setNote] = useState("");
@@ -34,9 +42,13 @@ function ModeratorPanel({ d, onDone }: { d: DraftDetail; onDone: (d: DraftDetail
     setError(null);
     try {
       saveReviewer(by.trim());
-      onDone(await moderatorReview(d.id, approve, by.trim(), note.trim()));
+      onDone(await moderatorReview(d.id, approve, by.trim(), note.trim(), d.draft.image_sha256));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message);
+      if (e instanceof ApiError && e.status === 409) {
+        await onConflict(message);
+      }
     } finally {
       setBusy(false);
     }
@@ -221,38 +233,58 @@ function MadeWith({ draft }: { draft: DraftDetail["draft"] }) {
 
 /** One draft; `?status=` is the queue filter it was opened from, which Prev and Next step through. */
 export default function DraftView() {
+  // Prev and Next keep this page mounted and change only the id: keyed on it, a draft's own state (a review's
+  // result, the unframed view, the open editor) starts fresh with each draft rather than showing the last one's.
+  const { id } = useParams<{ id: string }>();
   return (
-    <Suspense fallback={<Spinner />}>
-      <Draft />
+    <Suspense fallback={<PageLoading title="Draft" />}>
+      <Draft key={id} id={id} />
     </Suspense>
   );
 }
 
-function Draft() {
-  const { id } = useParams<{ id: string }>();
+function Draft({ id }: { id: string }) {
   const filter = parseFilter(useSearchParams().get("status"));
   const { data, error } = useLoad(() => getDraft(id), [id]);
   const queue = useLoad(() => getDrafts(), [id]);
   const pos = queue.data ? queuePosition(queue.data.items, id, filter) : null;
   const frames = useLoad(() => getFrames());
   const [updated, setUpdated] = useState<DraftDetail | null>(null);
+  const [conflict, setConflict] = useState<string | null>(null);
   const [showArt, setShowArt] = useState(false);
   const [editing, setEditing] = useState(false);
   const { health } = useMint();
   const d = updated ?? data;
   if (error) return <Notice tone="error">{error}</Notice>;
-  if (!d) return <Spinner />;
+  if (!d) return <PageLoading title="Draft" />;
+  const applyUpdate = (next: DraftDetail) => {
+    setConflict(null);
+    setUpdated(next);
+  };
+  const reloadAfterConflict = async (message: string) => {
+    try {
+      const fresh = await getDraft(d.id);
+      setUpdated(fresh);
+      setConflict(moderatorCanReview(fresh.status, fresh.awaiting) ? null : message);
+    } catch {
+      // Keep mint's 409 message visible even if reloading the draft fails.
+    }
+  };
   const draft = d.draft;
   // A teaser draft (argus-mint's `kind`): its text is the reviewed line's, so there is no editor and no bio,
   // and its record is the files it was made from rather than a template.
   const teaser = draft.kind === "teaser" && draft.teaser ? draft.teaser : null;
   const framed = Boolean(draft.frame);
+  // Never on a published draft: one published while its editor was open (Publish stays on the page beside it) would
+  // keep every field on, for an edit argus-mint refuses.
+  const editorOpen = editing && d.status !== "published";
   const frameInfo = frames.data?.find((f) => f.frame.id === draft.frame?.id && f.frame.version === draft.frame?.version);
   return (
     <>
       <PageTitle
         aside={
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          // data-awaiting: who argus-mint still waits for, as sent. bombadil/spec.ts reads it beside the badge's status.
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-awaiting={d.awaiting.join(" ")}>
             <DraftBadge status={d.status} />
             <DocLink topic="draft-status">What the statuses mean</DocLink>
             {pos ? (
@@ -262,7 +294,7 @@ function Draft() {
                 next={draftHref(pos.next, pos.filter)}
                 n={pos.n}
                 total={pos.total}
-                keys={!editing}
+                keys={!editorOpen}
               />
             ) : null}
           </div>
@@ -270,7 +302,7 @@ function Draft() {
       >
         {draft.name}
       </PageTitle>
-      {editing && frameInfo && !teaser ? (
+      {editorOpen && frameInfo && !teaser ? (
         <CardEditor
           key={draft.image_sha256}
           d={d}
@@ -301,10 +333,11 @@ function Draft() {
         </div>
         <div className="space-y-4">
           {d.awaiting.length && d.status === "pending" ? <Notice tone="warning">{awaitingText(d.awaiting)}.</Notice> : null}
-          <AutoCheckPanel d={d} onDone={setUpdated} />
-          <ModeratorPanel d={d} onDone={setUpdated} />
-          <OwnerPanel d={d} onDone={setUpdated} />
-          <PublishPanel d={d} onDone={setUpdated} />
+          <AutoCheckPanel d={d} onDone={applyUpdate} />
+          {conflict ? <Notice tone="error">{conflict}</Notice> : null}
+          <ModeratorPanel d={d} onDone={applyUpdate} onConflict={reloadAfterConflict} />
+          <OwnerPanel d={d} onDone={applyUpdate} />
+          <PublishPanel d={d} onDone={applyUpdate} />
           {teaser ? <Posts posts={d.posts ?? []} /> : null}
           {!teaser && draft.frame && d.status !== "published" && health?.capabilities.edit_text && !editing ? (
             <Card>

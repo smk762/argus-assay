@@ -118,6 +118,15 @@ export function catalogueAction(status: CatalogueStatus): "approve" | "retire" |
 /** Whether this build understands the server's wire version. */
 export const wireCompatible = (version: string, major: string): boolean => version.split(".", 1)[0] === major;
 
+/** Whether the server's `wire_version` ("1.23") is at least `major.minor` numerically ("1.9" < "1.23"). */
+export function wireAtLeast(version: string | undefined, major: number, minor: number): boolean {
+  const m = /^(\d+)\.(\d+)(?:\.|$)/.exec(version ?? "");
+  if (!m) return false;
+  const maj = Number(m[1]);
+  const min = Number(m[2]);
+  return maj > major || (maj === major && min >= minor);
+}
+
 export function shortHash(hash: string, chars = 10): string {
   const body = hash.startsWith("0x") ? hash.slice(2) : hash;
   return body.length > chars ? `${hash.startsWith("0x") ? "0x" : ""}${body.slice(0, chars)}…` : hash;

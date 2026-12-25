@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { CatalogueBadge, DocLink, PageTitle, useLoad } from "@/components/bits";
 import { useMint } from "@/components/MintProvider";
@@ -10,11 +10,14 @@ import { NewProject, type Choices } from "@/components/ProjectEditors";
 import { Button, Card, Notice, Spinner } from "@/components/ui";
 import { getFrames, getProjects, getTemplates } from "@/lib/api";
 import { staticDemo } from "@/lib/demo";
+import { onTokenChange } from "@/lib/token";
 
 export default function ProjectsPage() {
   const router = useRouter();
   const { health, hasToken } = useMint();
-  const list = useLoad(() => getProjects());
+  const [tokenEpoch, setTokenEpoch] = useState(0);
+  useEffect(() => onTokenChange(() => setTokenEpoch((n) => n + 1)), []);
+  const list = useLoad(() => getProjects(), [tokenEpoch]);
   const [adding, setAdding] = useState(false);
   const choices = useLoad<Choices | null>(
     () => (adding ? Promise.all([getFrames(), getTemplates()]).then(([frames, templates]) => ({ frames, templates, backgrounds: [] })) : Promise.resolve(null)),
@@ -41,7 +44,7 @@ export default function ProjectsPage() {
           <ul className="mb-6 space-y-2">
             {list.data.projects.map((p) => (
               <li key={p.id}>
-                <Link href={`/projects/${p.id}`} className="block">
+                <Link href={`/projects/${encodeURIComponent(p.id)}`} className="block">
                   <Card className="flex flex-wrap items-center gap-x-3 gap-y-1 hover:border-interactive">
                     <span className="font-medium">{p.title}</span>
                     <CatalogueBadge status={p.status} />

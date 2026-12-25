@@ -1,3 +1,4 @@
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import type { NextConfig } from "next";
 
 // Two builds from one tree:
@@ -16,6 +17,8 @@ import type { NextConfig } from "next";
 // argus-mint then sees writes from assay's origin: list it in ARGUS_MINT_CORS_ORIGINS.
 const staticDemo = process.env.ASSAY_STATIC === "1" || process.env.NEXT_PUBLIC_ASSAY_STATIC === "1";
 const proxy = process.env.ASSAY_MINT_PROXY?.replace(/\/+$/, "");
+/** The /mint proxy's wait for argus-mint: longer than any draft, sample or background render. */
+const MINT_PROXY_TIMEOUT_MS = 10 * 60_000;
 
 const live: NextConfig = {
   // `next dev` refuses its own assets to any host but localhost. Name the LAN
@@ -40,10 +43,17 @@ const live: NextConfig = {
   async rewrites() {
     return proxy ? [{ source: "/mint/:path*", destination: `${proxy}/:path*` }] : [];
   },
+  // How long the /mint proxy waits for argus-mint. Next's default is 30 s, and making a draft (a darkroom render
+  // and a bio, retried on refusal) takes longer, so the proxy hung up while argus-mint kept going: the draft was
+  // made, the browser got a 500 and never reached it (argus-assay#4).
+  experimental: { proxyTimeout: MINT_PROXY_TIMEOUT_MS },
 };
 
 const nextConfig: NextConfig = {
   images: { unoptimized: true },
+  // `next build` type-checks the app only. Tests import ../../../scripts/*.mjs, which the image's build
+  // stage doesn't copy; `npm run typecheck` (tsconfig.json, CI and `make lint`) still checks them.
+  typescript: { tsconfigPath: "tsconfig.build.json" },
   // page.static.tsx / page.live.tsx: the dynamic routes differ (one exports a page per tape id, one
   // renders on demand), and proxy.live.ts is the live build's alone.
   pageExtensions: staticDemo ? ["tsx", "ts", "static.tsx"] : ["tsx", "ts", "live.ts", "live.tsx"],
@@ -52,4 +62,16 @@ const nextConfig: NextConfig = {
   ...(staticDemo ? { output: "export" as const, trailingSlash: true } : live),
 };
 
-export default nextConfig;
+/**
+ * The proxy is only reached when the browser calls /mint. With any other NEXT_PUBLIC_MINT_URL (its default is
+ * localhost:8108, the user's own machine) the bundle would bypass it, so a build with the proxy stops instead.
+ * Only `next build` is checked: the URL is baked in by then, and `next start` needn't repeat it.
+ */
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_PRODUCTION_BUILD && proxy && !staticDemo && process.env.NEXT_PUBLIC_MINT_URL !== "/mint") {
+    throw new Error(
+      `ASSAY_MINT_PROXY is set, so build with NEXT_PUBLIC_MINT_URL=/mint (it is ${JSON.stringify(process.env.NEXT_PUBLIC_MINT_URL ?? null)}): the browser would bypass the proxy.`,
+    );
+  }
+  return nextConfig;
+}

@@ -1,7 +1,8 @@
 import { mintUrl } from "./config";
 import { staticDemo, tapeBase } from "./demo";
 import { DemoMint, type DemoResponse } from "./demoMint";
-import { parseTape } from "./tape";
+import { wireAtLeast } from "./status";
+import { frameTapeDir, parseTape } from "./tape";
 import { getToken } from "./token";
 import type {
   CatalogueEntry,
@@ -15,6 +16,7 @@ import type {
   BioInfo,
   FrameInfo,
   Health,
+  ReviewRequest,
   SampleJob,
   SampleJobList,
   SampleRequest,
@@ -67,11 +69,18 @@ export async function readError(response: Response): Promise<string> {
 }
 
 let healthMemo: Health | null = null;
+/** A health a test pinned with resetHealthMemo. A health read from the server is read again on the next write. */
+let healthPinned = false;
 
-/** Every write checks the last `/health` first, so a refused write never reaches the wire. */
-async function requireCapability(capability: keyof Capabilities): Promise<void> {
-  const health = healthMemo ?? (await getHealth());
+/**
+ * Every write reads `/health` before it is sent. A result read from the server is read again, so a
+ * capability that changed is seen (pack-argus-assay-4cae5e306c), and a failed read cannot ride on a stale
+ * memo. A health a test supplied stands until the next read; a real write always reads it again.
+ */
+async function requireCapability(capability: keyof Capabilities): Promise<Health> {
+  const health = healthPinned && healthMemo ? healthMemo : await getHealth();
   if (!health.capabilities[capability]) throw new CapabilityRefused(capability);
+  return health;
 }
 
 function headers(json: boolean, auth: boolean): HeadersInit {
@@ -107,9 +116,10 @@ function demoAnswer<T>({ status, body }: DemoResponse): T {
   return body as T;
 }
 
-async function getJson<T>(path: string): Promise<T> {
+async function getJson<T>(path: string, auth = false): Promise<T> {
   if (staticDemo()) return demoAnswer<T>((await demoMint()).get(path));
-  const response = await fetch(`${mintUrl()}${path}`);
+  const h = headers(false, auth);
+  const response = Object.keys(h).length ? await fetch(`${mintUrl()}${path}`, { headers: h }) : await fetch(`${mintUrl()}${path}`);
   if (!response.ok) throw new ApiError(await readError(response), response.status);
   return (await response.json()) as T;
 }
@@ -126,8 +136,11 @@ async function post<T>(path: string, body: unknown, auth: boolean): Promise<T> {
 }
 
 export async function getHealth(): Promise<Health> {
-  healthMemo = await getJson<Health>("/health");
-  return healthMemo;
+  healthPinned = false;
+  // Assigned only after a successful read, so a failed refresh leaves the previous memo untouched and cannot authorise the write.
+  const health = await getJson<Health>("/health");
+  healthMemo = health;
+  return health;
 }
 
 export const imageUrl = (path: string): string => `${mintUrl()}${path}`;
@@ -141,7 +154,7 @@ export const draftImage = (id: string, which: "image" | "art", version = ""): st
 export const sampleImage = (id: string, n: number, which: "art" | "framed"): string =>
   staticDemo() ? tapeFile(`samples/${encodeURIComponent(id)}/${n}-${which}.png`) : imageUrl(`/samples/${encodeURIComponent(id)}/${n}/${which}`);
 export const frameOverlay = (id: string, version: number): string =>
-  staticDemo() ? tapeFile(`frames/${encodeURIComponent(id)}/${version}/overlay.png`) : imageUrl(`/frames/${encodeURIComponent(id)}/${version}/overlay`);
+  staticDemo() ? tapeFile(`${frameTapeDir(id, version)}/overlay.png`) : imageUrl(`/frames/${encodeURIComponent(id)}/${version}/overlay`);
 
 export const getTemplates = (): Promise<TemplateInfo[]> => getJson("/templates");
 export const getLibrary = (): Promise<LibraryListing> => getJson("/library");
@@ -179,9 +192,23 @@ export async function createDraft(body: CreateDraft): Promise<DraftDetail> {
   return post("/drafts", body, true);
 }
 
-export async function moderatorReview(id: string, approve: boolean, by: string, note: string): Promise<DraftDetail> {
-  await requireCapability("moderate");
-  return post(`/drafts/${encodeURIComponent(id)}/review`, { role: "moderator", approve, by, note }, true);
+export async function moderatorReview(
+  id: string,
+  approve: boolean,
+  by: string,
+  note: string,
+  imageSha256?: string,
+): Promise<DraftDetail> {
+  const health = await requireCapability("moderate");
+  // Wire 1.23 adds optional ReviewRequest.image_sha256; older mints forbid extra fields (422).
+  const body: ReviewRequest = {
+    role: "moderator",
+    approve,
+    by,
+    note,
+    ...(imageSha256 && wireAtLeast(health.wire_version, 1, 23) ? { image_sha256: imageSha256 } : {}),
+  };
+  return post(`/drafts/${encodeURIComponent(id)}/review`, body, true);
 }
 
 export async function ownerChallenge(id: string, approve: boolean): Promise<Challenge> {
@@ -216,10 +243,17 @@ export async function ownerEdit(id: string, edit: TextEdit, message: string, sig
 export const frameLayout = (id: string, version: number, texts: Record<string, string>): Promise<FrameLayout> =>
   post(`/frames/${encodeURIComponent(id)}/${version}/layout`, { texts }, false);
 
-/** A font the frame names, by the path the frame gives it. */
+/**
+ * A font the frame names, by the path the frame gives it. encodeURIComponent leaves "." and "..", which the URL
+ * resolves, so a path with an empty, "." or ".." segment is refused rather than sent to another route
+ * (pack-argus-assay-230cd51fa1).
+ */
 export const frameFont = (id: string, version: number, font: string): string => {
-  const rel = `${encodeURIComponent(id)}/${version}/fonts/${font.split("/").map(encodeURIComponent).join("/")}`;
-  return staticDemo() ? tapeFile(`frames/${rel}`) : imageUrl(`/frames/${rel}`);
+  const segments = font.split("/");
+  if (segments.some((s) => s === "" || s === "." || s === ".."))
+    throw new ApiError(`The frame names a font outside its fonts (${JSON.stringify(font)}).`, 422);
+  const fontPath = segments.map(encodeURIComponent).join("/");
+  return staticDemo() ? tapeFile(`${frameTapeDir(id, version)}/fonts/${fontPath}`) : imageUrl(`/frames/${encodeURIComponent(id)}/${version}/fonts/${fontPath}`);
 };
 
 export async function publishDraft(id: string, price = 0): Promise<DraftDetail> {
@@ -245,8 +279,8 @@ export async function decide(
   return post(`/${PLURAL[kind]}/${encodeURIComponent(id)}/${version}/review`, { decision, by }, true);
 }
 
-export const getProjects = (): Promise<ProjectList> => getJson("/projects");
-export const getProject = (id: string): Promise<ProjectDetail> => getJson(`/projects/${encodeURIComponent(id)}`);
+export const getProjects = (): Promise<ProjectList> => getJson("/projects", true);
+export const getProject = (id: string): Promise<ProjectDetail> => getJson(`/projects/${encodeURIComponent(id)}`, true);
 
 const projectFilePath = (project: string, kind: ProjectFile["kind"], item: string, version: number): string =>
   `/projects/${encodeURIComponent(project)}/files/${encodeURIComponent(kind)}/${encodeURIComponent(item)}/${version}`;
@@ -267,7 +301,25 @@ export async function saveProjectFile(
   return post(projectFilePath(project, kind, item, version), { doc }, true);
 }
 
-/** Approve a draft project file or retire an approved one (moderator token). A refusal is argus-mint's message, as sent. */
+/** The file the reviewer was shown is no longer the one argus-mint holds: it was saved again since the page loaded. */
+export class ReviewedContentChanged extends ApiError {
+  constructor(file: string, seen: string, now: string | null) {
+    super(
+      now
+        ? `${file} changed since this page loaded (shown ${seen.slice(0, 12)}…, now ${now.slice(0, 12)}…): reload and review it again`
+        : `${file} is gone since this page loaded: reload`,
+      409,
+    );
+  }
+}
+
+/**
+ * Approve a draft project file or retire an approved one (moderator token). A refusal is argus-mint's message, as sent.
+ * `seenHash` is the hash shown with the content the reviewer read (pack-argus-assay-e6d8598e49): a draft is saved in
+ * place, so the file is read again just before the decision, and a different hash stops it. argus-mint's review body
+ * takes no hash yet, so this narrows the window rather than closes it; argus-mint itself refuses only a save made
+ * while it checks.
+ */
 export async function reviewProjectFile(
   project: string,
   kind: ProjectFile["kind"],
@@ -275,8 +327,11 @@ export async function reviewProjectFile(
   version: number,
   decision: "approve" | "retire",
   by: string,
+  seenHash: string,
 ): Promise<ProjectFile> {
   await requireCapability("author_catalogue");
+  const now = (await getProject(project)).files.find((f) => f.kind === kind && f.id === item && f.version === version);
+  if (now?.hash !== seenHash) throw new ReviewedContentChanged(`${kind} ${item} v${version}`, seenHash, now?.hash ?? null);
   return post(`${projectFilePath(project, kind, item, version)}/review`, { decision, by }, true);
 }
 
@@ -335,11 +390,28 @@ export async function startTrainingStep(project: string, identity: string, versi
   return post(`${trainingPath(project, identity, version)}/${encodeURIComponent(step)}`, {}, true);
 }
 
-/** A training candidate's PNG. */
-export const trainingCandidate = (project: string, identity: string, version: number, n: number): string =>
-  staticDemo()
-    ? tapeFile(`projects/${encodeURIComponent(project)}/training/${encodeURIComponent(identity)}-v${version}/${n}.png`)
-    : imageUrl(`${trainingPath(project, identity, version)}/candidates/${n}`);
+/** A training candidate's PNG on the static demo's tape. Live argus-mint needs the moderator token (fetchTrainingCandidate). */
+export const trainingCandidate = (project: string, identity: string, version: number, n: number): string => {
+  if (!staticDemo()) throw new ApiError("A live training candidate needs the moderator token (fetchTrainingCandidate).", 401);
+  return tapeFile(`projects/${encodeURIComponent(project)}/training/${encodeURIComponent(identity)}-v${version}/${n}.png`);
+};
+
+/** A training candidate's PNG (moderator token), as an object URL for an <img>. Revoke it when done. */
+export async function fetchTrainingCandidate(
+  project: string,
+  identity: string,
+  version: number,
+  n: number,
+  signal?: AbortSignal,
+): Promise<string> {
+  if (staticDemo()) throw new ApiError("The static demo reads its candidates from the tape.", 503);
+  const response = await fetch(`${mintUrl()}${trainingPath(project, identity, version)}/candidates/${n}`, {
+    headers: headers(false, true),
+    signal,
+  });
+  if (!response.ok) throw new ApiError(await readError(response), response.status);
+  return URL.createObjectURL(await response.blob());
+}
 
 /** A frame (any status) on existing art, as an object URL for an <img>. Revoke it when done. */
 export async function previewFrame(
@@ -360,7 +432,8 @@ export async function previewFrame(
   return URL.createObjectURL(await response.blob());
 }
 
-/** For tests: forget the memoised `/health`. */
+/** For tests: forget the memoised `/health`, or supply one a write should see. A supplied health is not re-read, so a write does not fetch. */
 export function resetHealthMemo(health: Health | null = null): void {
   healthMemo = health;
+  healthPinned = health !== null;
 }

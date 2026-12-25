@@ -1,0 +1,105 @@
+name: Deploy demo
+
+# Builds the hosted demo (assay.dragonhound.dev) and deploys web/out to Cloudflare Pages project argus-assay, by the
+# suite standard (argus-ci README, "pages-deploy"): prod-from: tag, so a v* release tag is production and every dev
+# commit that passed CI deploys to staging (https://dev.argus-assay.pages.dev, noindex).
+#
+# Needs two secrets in the cloudflare-pages environment: CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages > Edit) and
+# CLOUDFLARE_ACCOUNT_ID.
+# Without them the run skips with a notice.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [dev]
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read # to find the CI run on a release tag's commit
+
+jobs:
+  deploy:
+    # A pull request's CI run never deploys.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    environment: cloudflare-pages
+    timeout-minutes: 30
+    # On the job, so a skipped run never cancels a deploy. One group per environment (a workflow_run's github.ref is
+    # the default branch whatever it deploys, so the ref can't key it), and a deploy under way is never cancelled:
+    # the newest waiting run goes next (pack-argus-assay-844683cc4e).
+    concurrency:
+      group: pages-${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging' }}
+      cancel-in-progress: false
+    steps:
+      - id: plan
+        uses: smk762/argus-ci/.github/actions/pages-deploy@7e75c0a334a5f1d3daafe35771ddaf3b6887d960 # v1.3.0
+        with:
+          step: check
+          prod-from: tag
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      # A release tag goes to production only once CI has passed on its commit (the push to main that the release made):
+      # the tag alone proves nothing about the code, and `npm test` below is the web tests, not all of CI
+      # (pack-argus-assay-f7743737b7). It waits for a run still under way, and refuses one that failed or never came.
+      - if: steps.plan.outputs.go == 'true' && startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          for _ in $(seq 60); do
+            run=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&per_page=1" \
+              --jq '.workflow_runs[0] // {} | "\(.status // "") \(.conclusion // "")"')
+            case "$run" in
+              "completed success") echo "CI passed on $SHA"; exit 0 ;;
+              completed*) echo "::error::CI on $SHA ended ${run#completed }: not deploying it to production"; exit 1 ;;
+              " ") echo "no CI run on $SHA yet" ;;
+              *) echo "CI on $SHA: $run" ;;
+            esac
+            sleep 15
+          done
+          echo "::error::no passing CI run on $SHA after 15 minutes: not deploying it to production"
+          exit 1
+
+      - if: steps.plan.outputs.go == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      - if: steps.plan.outputs.go == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - if: steps.plan.outputs.go == 'true'
+        run: npm ci
+        working-directory: web
+
+      - if: steps.plan.outputs.go == 'true'
+        run: npm test # a dispatch to staging doesn't wait for CI
+        working-directory: web
+
+      - if: steps.plan.outputs.go == 'true'
+        run: make pages
+
+      - if: steps.plan.outputs.go == 'true'
+        uses: smk762/argus-ci/.github/actions/pages-deploy@7e75c0a334a5f1d3daafe35771ddaf3b6887d960 # v1.3.0
+        with:
+          step: deploy
+          environment: ${{ steps.plan.outputs.environment }}
+          branch: ${{ steps.plan.outputs.branch }}
+          dir: web/out
+          project: argus-assay
+          site: https://assay.dragonhound.dev
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

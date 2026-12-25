@@ -1194,7 +1194,7 @@ def main(a: argparse.Namespace) -> None:
                 for f in detail["files"]:  # type: ignore[index]
                     if f["kind"] == "identity" and f["doc"].get("presence") == "embodied":
                         path = f"/projects/{pid}/identities/{f['id']}/{f['version']}/training"
-                        dump(f"projects/{pid}/training/{f['id']}-v{f['version']}.json", path)
+                        dump(f"projects/{pid}/training/{f['id']}-v{f['version']}.json", path, auth=True)
             (stage / "library").mkdir()
             for e in entries:
                 if a.library is None:  # the previews are the images: keep their bytes

@@ -1,9 +1,13 @@
 # Changelog
 
 All notable changes to argus-assay. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a minor
-bump may break things. Releases up to 0.3.0 are recorded only in git.
+bump may break things.
 
 ## [Unreleased]
+
+### Added
+
+- A `v*` tag creates the GitHub Release from that version's section of this file.
 
 ## [0.4.0] - 2026-12-21
 
@@ -60,3 +64,70 @@ Only self-hosted and local runs are affected.
   value sits outside a hash's field, or if a file can't be inspected.
 - A frame font path with an empty, `.` or `..` segment is refused.
 - Vulnerable web dependencies are patched, and third-party GitHub Actions are pinned by commit.
+
+## [0.3.0] - 2026-11-19
+
+argus-assay v0.3.0 builds against argus-mint **0.2.3.dev38** (`dev` commit `cb910c6`, wire 1.15).
+
+### Added
+
+- Teaser projects: `/projects` and `/projects/{id}` list each file with its status, hash, content and SingGuard
+  record. Structured editors save drafts, and files are approved or retired. Authoring needs argus-mint's
+  `author_catalogue` capability.
+- A teaser's layers: backgrounds per scene, `/projects/{id}/tracker`, LoRA training on each embodied identity, and
+  teaser drafts with the files they were made from.
+- Hosted demo re-recorded at argus-mint `cb910c6`, with teaser drafts, backgrounds, the tracker and a training view.
+
+### Changed
+
+- Rules enforced in CI: the must-never table in CLAUDE.md names what catches each row, and argus-ci's suite rules
+  run on every PR.
+- Dragonhound shared layer 1.2.8.
+
+### Fixed
+
+- Background and training progress keeps refreshing after a failed request.
+- Switching an identity's presence clears fields argus-mint would refuse.
+- A pending evaluation reads "Waiting for ratings", not "Doesn't pass".
+- A post's link is shown only for http(s) URLs.
+
+## [0.2.0] - 2026-11-16
+
+argus-assay v0.2.0 builds against argus-mint **0.2.2** (`dev` commit `aba0d2f`, wire 1.9).
+
+### Added
+
+- argus-mint's docs in Assay: `/docs` shows the docs at the pinned commit, and help links go to the matching section.
+- Each draft says which argus-mint version rendered it.
+- The catalogue shows argus-mint's check of a template against darkroom's checkpoints and workflows.
+- The pickers and the catalogue show each checkpoint's own sampling settings.
+- A static build replays recorded argus-mint data in the browser, with no argus-mint, wallet or GPU.
+- The official Argus favicons, and the Dragonhound shared layer 1.2.5.
+
+### Changed
+
+- **Breaking:** the pin is argus-mint's `dev` commit, not a release. The wire types, the imported docs and the demo
+  data move together, and `make check` fails if they disagree.
+
+### Fixed
+
+- The static demo's `/docs` links work, and its template pages no longer show an error.
+- The arrow keys no longer leave a card mid-edit.
+- A published card links the contract its voucher was signed for.
+- A status in the queue lightbox has its mark.
+
+## [0.1.0] - 2026-11-14
+
+First release of argus-assay, the review UI for argus-mint. It builds against argus-mint **v0.2.0**.
+
+### Added
+
+- Review queue and drafts: the moderator approves or rejects with the token, and the owner approves or rejects by
+  signing argus-mint's EIP-4361 challenge. Publishing is possible once both have approved.
+- Owner customisation: the owner edits the card text and restyles the card. A live SVG preview uses argus-mint's
+  layout and tint maths, and one signature bakes the result.
+- New draft: render now, or pick a pre-rendered portrait from the library. Every variable is a dropdown.
+- Library comparison grid, and a catalogue of templates, frames and bio templates.
+- Demo mode: `make mock` serves argus-mint's recorded fixture, so the full flow runs with no GPU, darkroom, IPFS
+  or wallet.
+- Native `<dialog>` modals, a nonce-based CSP, and image fetch priority.

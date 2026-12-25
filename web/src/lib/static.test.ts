@@ -470,6 +470,8 @@ describe("the client's static branch", () => {
     await expect(api.previewFrame("card-green", 1, {}, "x", null, {})).rejects.toThrow(/not in this demo/);
     // A teaser's layers: images from the tape, every write refused before the wire (the demo's /health turns them off).
     expect(api.backgroundImage("example-teasers", "lamp-room-v1-01")).toBe("/data-tape/projects/example-teasers/backgrounds/lamp-room-v1-01.png");
+    expect(api.trainingCandidate("example-teasers", "keeper", 1, 3)).toBe("/data-tape/projects/example-teasers/training/keeper-v1/3.png");
+    await expect(api.fetchTrainingCandidate("example-teasers", "keeper", 1, 3)).rejects.toThrow(/reads its candidates from the tape/);
     for (const write of [
       () => api.startBackgrounds("example-teasers", "lamp-room", 1),
       () => api.reviewBackground("example-teasers", "lamp-room-v1-01", "approve", "me", ""),

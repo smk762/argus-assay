@@ -39,7 +39,7 @@ export function TokenButton() {
           <h2 className="font-display text-subheading font-semibold">Moderator token</h2>
           <p className="text-small text-text-secondary">
             The token argus-mint was started with (<code>ARGUS_MINT_MODERATOR_TOKEN</code>). It lets you create drafts, render samples, review as
-            the moderator, approve templates and frames, and publish. It is kept for this tab only.
+            the moderator, approve templates and frames, see and run identity training, and publish. It is kept for this tab only.
           </p>
           <input type="password" autoComplete="off" aria-label="Moderator token" className={INPUT} value={value} onChange={(e) => setValue(e.target.value)} placeholder="token" data-autofocus />
           <div className="flex justify-end gap-2">

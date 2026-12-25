@@ -58,6 +58,7 @@ check: lint test build  ## Everything CI runs
 # ---- Static demo (assay.dragonhound.dev): the fixture as a data tape, served with no argus-mint.
 
 TAPE_DIR ?= web/public/data-tape
+DRY_OUT ?= .record-dry
 # The static build serves web/public/ at the site's root, so the page finds the tape at TAPE_DIR without that prefix.
 # Anywhere else the build wouldn't ship it, and the page would ask for a tape that isn't there.
 TAPE_URL = /$(patsubst web/public/%,%,$(TAPE_DIR))
@@ -78,6 +79,19 @@ endif
 ifeq ($(patsubst web/public/%,%,$(TAPE_DIR)),)
 $(error TAPE_DIR must name a directory under web/public/ for `make clean`, not $(TAPE_DIR))
 endif
+TAPE_NAME := $(patsubst web/public/%,%,$(TAPE_DIR))
+ifneq ($(filter . ..,$(TAPE_NAME)),)
+$(error TAPE_DIR must not be . or .. ($(TAPE_DIR)))
+endif
+ifneq ($(findstring /,$(TAPE_NAME)),)
+$(error TAPE_DIR must be a direct child of web/public/ for `make clean`, not $(TAPE_DIR))
+endif
+ifneq ($(findstring ',$(TAPE_NAME)),)
+$(error TAPE_DIR must name a plain directory under web/public/ for `make clean`, not $(TAPE_DIR))
+endif
+ifneq ($(shell printf '%s\n' '$(TAPE_NAME)' | grep -Eq '^[A-Za-z0-9._-]+$$' && echo ok),ok)
+$(error TAPE_DIR must name a plain directory under web/public/ for `make clean`, not $(TAPE_DIR))
+endif
 ifneq ($(findstring ..,$(TAPE_DIR)),)
 $(error TAPE_DIR must not contain .. ($(TAPE_DIR)))
 endif
@@ -92,6 +106,15 @@ $(error DRY_OUT must be a single .record-dry* path for `make clean`, not $(DRY_O
 endif
 ifeq ($(filter .record-dry%,$(DRY_OUT)),)
 $(error DRY_OUT must start with .record-dry for `make clean`, not $(DRY_OUT))
+endif
+ifneq ($(findstring /,$(DRY_OUT)),)
+$(error DRY_OUT must be a plain directory name for `make clean`, not $(DRY_OUT))
+endif
+ifneq ($(findstring ',$(DRY_OUT)),)
+$(error DRY_OUT must be a plain directory name for `make clean`, not $(DRY_OUT))
+endif
+ifneq ($(shell printf '%s\n' '$(DRY_OUT)' | grep -Eq '^\.record-dry[A-Za-z0-9._-]*$$' && echo ok),ok)
+$(error DRY_OUT must be a plain directory name for `make clean`, not $(DRY_OUT))
 endif
 endif
 # The demo's origin: og:image and og:url are absolute (web/src/lib/siteMetadata.ts); unset, the share card is left out.
@@ -110,7 +133,6 @@ shared-check:  ## The vendored Dragonhound shared layer is unedited and matches 
 # commit the fixture's wire matches (465d8ad, 0.2.1.dev); `uv sync --all-extras` runs there first.
 
 RECORD = uv run --project $(MINT) --all-extras python scripts/record_demo.py
-DRY_OUT ?= .record-dry
 
 sample-fixture:  ## Re-record fixture/ with stand-in backends: library art, the hand-written bios (no GPU, no network)
 	cd $(MINT) && uv sync --all-extras --quiet

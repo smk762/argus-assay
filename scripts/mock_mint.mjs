@@ -105,7 +105,7 @@ for (const job of read("samples.json").items) {
   }
 }
 // Backgrounds, teaser drafts, the tracker, posts and training: what the fixture recorded, writes in memory.
-const teasers = new MockTeasers(root, drafts, images);
+const teasers = new MockTeasers(root, drafts, images, { projects, frames });
 const template = [...samples.values()][0];
 const published = [...drafts.values()].find((d) => d.published)?.published;
 const pendingId = [...drafts.values()].find((d) => d.status === "pending")?.id;

@@ -6,6 +6,8 @@ import {
   checkTemplate,
   createDraft,
   decide,
+  getProject,
+  getProjects,
   makeTeaserDraft,
   moderatorReview,
   readError,
@@ -158,6 +160,29 @@ describe("a project file's review is for the content the reviewer saw", () => {
     const fetch = serve("0xcd");
     await expect(reviewProjectFile("p", "line", "a", 1, "approve", "me", "0xab")).rejects.toBeInstanceOf(ReviewedContentChanged);
     expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  });
+  it("reads /projects and /projects/{id} with the moderator token when set, so wire 1.23 includes draft files", async () => {
+    const projectBody = { id: "p", files: [{ kind: "line", id: "a", version: 1, status: "draft", hash: "0xab" }] };
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      const auth = (init?.headers as Record<string, string> | undefined)?.Authorization;
+      if (init?.method === "POST") return new Response(JSON.stringify({ status: "approved" }), { status: 200 });
+      // Wire 1.23: without the moderator token, draft projects and draft files are omitted.
+      const body = auth === "Bearer tok" ? projectBody : { id: "p", files: [], projects: [] };
+      return new Response(JSON.stringify("projects" in body ? body : { ...body, projects: [{ id: "p", title: "P", status: "draft" }] }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("sessionStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+    expect((await getProjects()).projects).toEqual([]);
+    expect(fetch.mock.calls[0]?.[1]).toBeUndefined();
+
+    vi.stubGlobal("sessionStorage", { getItem: () => "tok", setItem: () => {}, removeItem: () => {} });
+    resetHealthMemo(health({ author_catalogue: true }));
+    expect((await getProjects()).projects).toHaveLength(1);
+    expect((await getProject("p")).files).toHaveLength(1);
+    await reviewProjectFile("p", "line", "a", 1, "approve", "me", "0xab");
+    for (const [, init] of fetch.mock.calls.slice(1)) {
+      expect(((init as RequestInit | undefined)?.headers as Record<string, string> | undefined)?.Authorization).toBe("Bearer tok");
+    }
   });
 });
 

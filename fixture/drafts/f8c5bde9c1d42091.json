@@ -1,5 +1,5 @@
 {
-  "id": "ec1181d95930b0d5",
+  "id": "f8c5bde9c1d42091",
   "status": "approved",
   "awaiting": [],
   "draft": {
@@ -90,13 +90,13 @@
     "auto_check": null,
     "art_sha256": "1ca204f6f9b943c63b2fe5f641773d1b39c64ade76b3812bc6ad64ca11dd6c9e",
     "image_sha256": "64e4859ef616e5967f0504146ebde960bee48a8b35d1a6b255de21f0c9d5c5e9",
-    "created_at": "2026-12-25T05:56:07.491408Z",
+    "created_at": "2026-12-25T06:19:01.830803Z",
     "reviews": [
       {
         "role": "moderator",
         "decision": "approved",
         "by": "moderator-1",
-        "at": "2026-12-25T05:56:07.498834Z",
+        "at": "2026-12-25T06:19:01.839112Z",
         "image_sha256": "64e4859ef616e5967f0504146ebde960bee48a8b35d1a6b255de21f0c9d5c5e9",
         "note": ""
       },
@@ -104,7 +104,7 @@
         "role": "owner",
         "decision": "approved",
         "by": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
-        "at": "2026-12-25T05:56:07.517335Z",
+        "at": "2026-12-25T06:19:01.864696Z",
         "image_sha256": "64e4859ef616e5967f0504146ebde960bee48a8b35d1a6b255de21f0c9d5c5e9",
         "note": ""
       }

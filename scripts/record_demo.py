@@ -417,6 +417,8 @@ def recorded_verdicts(src_fixture: Path) -> dict[str, list]:
     for pf in sorted((src_fixture / "projects").glob("*.json")) if (src_fixture / "projects").is_dir() else ():
         for f in json.loads(pf.read_text()).get("files", []):
             for g in f.get("doc", {}).get("guard", []):
+                if not g.get("passed") and g.get("detail") == "unchecked":
+                    continue
                 out[f"{g['policy']}:{g['sha256']}"] = [bool(g["passed"]), str(g.get("detail", ""))]
     for df in sorted((src_fixture / "drafts").glob("*.json")) if (src_fixture / "drafts").is_dir() else ():
         bio = (json.loads(df.read_text()).get("draft") or {}).get("bio") or {}
@@ -438,12 +440,28 @@ class CachedDarkroom:
 
     def __init__(self, inner, path: Path | None, seed: dict[str, list]):
         self.inner, self.path = inner, path
-        self.kept: dict[str, list] = dict(seed)
+        on_disk: dict[str, list] = {}
         if path and path.is_file():
             try:
-                self.kept |= json.loads(path.read_text())
+                loaded = json.loads(path.read_text())
+                if isinstance(loaded, dict):
+                    on_disk = {
+                        k: [bool(v[0]), str(v[1])]
+                        for k, v in loaded.items()
+                        if isinstance(v, list) and len(v) == 2 and (v[0] or v[1] != "unchecked")
+                    }
             except ValueError as e:
                 print(f"  {path} is unreadable ({e}); keeping only recorded verdicts", file=sys.stderr)
+        self.kept: dict[str, list] = {**seed, **on_disk}
+        if path and self.kept != on_disk:
+            self._write()
+
+    def _write(self) -> None:
+        assert self.path is not None
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_name(f".{self.path.name}.tmp")
+        tmp.write_text(json.dumps(self.kept, indent=1, ensure_ascii=False))
+        os.replace(tmp, self.path)
 
     def check_text(self, text: str, policy: str | None = None) -> tuple[bool, str]:
         key = f"{policy or 'default'}:{hashlib.sha256(text.encode()).hexdigest()}"
@@ -455,10 +473,7 @@ class CachedDarkroom:
         ok, detail = self.inner.check_text(text, policy=policy)
         if (ok or detail != "unchecked") and self.path:
             self.kept[key] = [ok, detail]
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.path.with_name(f".{self.path.name}.tmp")
-            tmp.write_text(json.dumps(self.kept, indent=1, ensure_ascii=False))
-            os.replace(tmp, self.path)
+            self._write()
         return ok, detail
 
     def __getattr__(self, attr):
@@ -1116,8 +1131,8 @@ def main(a: argparse.Namespace) -> None:
         try:
             (stage / "drafts").mkdir()
 
-            def dump(rel: str, path: str) -> object:
-                response = c.get(path)
+            def dump(rel: str, path: str, *, auth: bool = False) -> object:
+                response = c.get(path, headers=AUTH if auth else {})
                 if response.status_code != 200:
                     sys.exit(f"recording {path}: HTTP {response.status_code} {response.text[:300]}")
                 data = response.json()
@@ -1152,9 +1167,18 @@ def main(a: argparse.Namespace) -> None:
                             (stage / "samples" / job["id"] / f"{item['n']}-{which}.png").write_bytes(png)
             dump("library.json", "/library")
             (stage / "projects").mkdir()
-            for p in dump("projects.json", "/projects")["projects"]:  # type: ignore[index]
+            for p in dump("projects.json", "/projects", auth=True)["projects"]:  # type: ignore[index]
                 pid = p["id"]
-                detail = dump(f"projects/{pid}.json", f"/projects/{pid}")
+                detail = dump(f"projects/{pid}.json", f"/projects/{pid}", auth=True)
+                if a.real:
+                    unchecked = [
+                        f"{f['kind']} {f['id']} v{f['version']}: {g['field']}"
+                        for f in detail["files"]  # type: ignore[index]
+                        for g in f.get("doc", {}).get("guard", [])
+                        if not g.get("passed") and g.get("detail") == "unchecked"
+                    ]
+                    if unchecked:
+                        sys.exit("--no-render without --darkroom: missing SingGuard verdict for " + ", ".join(unchecked))
                 (stage / "projects" / pid / "backgrounds").mkdir(parents=True)
                 for s in dump(f"projects/{pid}/backgrounds.json", f"/projects/{pid}/backgrounds")["sets"]:  # type: ignore[index]
                     for bg in s["backgrounds"]:

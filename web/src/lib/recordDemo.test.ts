@@ -50,20 +50,33 @@ describe("record_demo.py", () => {
     expect(py).toMatch(/finally:\n\s+teasers_mod\.teaser_seed = derived/);
   });
 
-  it("seeds cached text verdicts only from a real recorded fixture, never a stand-in sample", () => {
+  it("seeds cached text verdicts only from a real recorded fixture, never a stand-in sample or unchecked", () => {
     const script = fileURLToPath(new URL("../../../scripts/record_demo.py", import.meta.url));
     const dir = mkdtempSync(join(tmpdir(), "assay-record-verdicts-"));
     try {
       const sha = "a".repeat(64);
+      const uncheckedSha = "b".repeat(64);
       for (const kind of ["sample", "recorded"]) {
         const fix = join(dir, kind);
         mkdirSync(join(fix, "projects"), { recursive: true });
         writeFileSync(join(fix, "provenance.json"), JSON.stringify({ kind }));
         writeFileSync(
           join(fix, "projects", "example-teasers.json"),
-          JSON.stringify({ files: [{ doc: { guard: [{ policy: "default", sha256: sha, passed: true, detail: "" }] } }] }),
+          JSON.stringify({
+            files: [
+              {
+                doc: {
+                  guard: [
+                    { policy: "default", sha256: sha, passed: true, detail: "" },
+                    { policy: "default", sha256: uncheckedSha, passed: false, detail: "unchecked" },
+                  ],
+                },
+              },
+            ],
+          }),
         );
       }
+      const cacheFile = join(dir, "cache", "verdicts.json");
       const runner = [
         "import ast, hashlib, json, os, sys",
         "from pathlib import Path",
@@ -74,12 +87,14 @@ describe("record_demo.py", () => {
         "exec(compile(ast.Module(body=nodes, type_ignores=[]), sys.argv[1], 'exec'), ns)",
         "sample = ns['recorded_verdicts'](Path(sys.argv[2]) / 'sample')",
         "real = ns['recorded_verdicts'](Path(sys.argv[2]) / 'recorded')",
-        "cd = ns['CachedDarkroom'](None, None, {})",
-        "print(json.dumps({'sample': len(sample), 'real': len(real), 'miss': list(cd.check_text('new text'))}))",
+        "cache_path = Path(sys.argv[3])",
+        "cd = ns['CachedDarkroom'](None, cache_path, real)",
+        "persisted = json.loads(cache_path.read_text())",
+        "print(json.dumps({'sample': len(sample), 'real': len(real), 'persisted': len(persisted), 'miss': list(cd.check_text('new text'))}))",
       ].join("\n");
-      const run = spawnSync("python3", ["-c", runner, script, dir], { encoding: "utf8" });
+      const run = spawnSync("python3", ["-c", runner, script, dir, cacheFile], { encoding: "utf8" });
       expect(run.status, run.stderr).toBe(0);
-      expect(JSON.parse(run.stdout)).toEqual({ sample: 0, real: 1, miss: [false, "unchecked"] });
+      expect(JSON.parse(run.stdout)).toEqual({ sample: 0, real: 1, persisted: 1, miss: [false, "unchecked"] });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

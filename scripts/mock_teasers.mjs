@@ -62,6 +62,24 @@ export function isCurrent(teaser, links) {
   return ["line", "identity", "scene"].every((k) => link[k].id === teaser[k].id && link[k].version === teaser[k].version);
 }
 
+/** argus-mint's posting.is_postable (without a spoiler file behind the mock): current, and every file and frame it came from is still approved. */
+export function isPostable(d, detail, frames) {
+  const x = d.draft;
+  const t = x.teaser;
+  if (!t || !x.frame || !detail || !isCurrent(t, currentLinks(detail))) return false;
+  const findFile = (kind, ref) => detail.files.find((f) => f.kind === kind && f.id === ref.id && f.version === ref.version);
+  const files = [
+    findFile("project", t.project),
+    findFile("line", t.line),
+    findFile("identity", t.identity),
+    findFile("scene", t.scene),
+    ...(t.pose ? [findFile("pose", t.pose)] : []),
+  ];
+  if (files.some((f) => f?.status !== "approved")) return false;
+  const frame = frames.find((e) => e.frame.id === x.frame.id && e.frame.version === x.frame.version);
+  return frame?.frame.status === "approved";
+}
+
 const newestFirst = (a, b) => (a.draft.created_at < b.draft.created_at ? 1 : a.draft.created_at > b.draft.created_at ? -1 : 0);
 const teaserDrafts = (drafts, pid) => [...drafts.values()].filter((d) => d.draft.kind === "teaser" && d.draft.teaser && (!pid || d.draft.teaser.project.id === pid));
 
@@ -90,14 +108,14 @@ export function trackerNow(recorded, drafts, links) {
 }
 
 /** `GET /posts/ready` from the drafts (argus-mint server_posts.py), or `{status, detail}` for a bad query. */
-export function readyPosts(drafts, query, linksOf) {
+export function readyPosts(drafts, query, detailOf, frames) {
   const project = query.get("project");
   const limit = Number(query.get("limit") ?? 50);
   const offset = Number(query.get("offset") ?? 0);
   if ((project !== null && !ID.test(project)) || !Number.isInteger(limit) || limit < 1 || limit > 200 || !Number.isInteger(offset) || offset < 0)
     return { status: 422, detail: "project is an id, limit 1 to 200, offset 0 or more" };
   const items = teaserDrafts(drafts, project)
-    .filter((d) => d.status === "approved" || d.status === "published")
+    .filter((d) => (d.status === "approved" || d.status === "published") && isPostable(d, detailOf(d.draft.teaser.project.id), frames))
     .sort(newestFirst)
     .map((d) => {
       const x = d.draft;
@@ -109,7 +127,7 @@ export function readyPosts(drafts, query, linksOf) {
         title: x.name.endsWith(` ${t.number}`) ? x.name.slice(0, -(t.number.length + 1)) : x.name,
         number: t.number,
         status: d.status,
-        current: isCurrent(t, linksOf(t.project.id)),
+        current: true,
         created_at: x.created_at,
         approved_at: approvals.sort().at(-1),
         image_url: `/drafts/${d.id}/image`,
@@ -170,39 +188,48 @@ export function readLayer(layers, details, drafts, at) {
 
 /** The mock's state for the layers: reads from the fixture, and the writes argus-mint takes, kept in memory. */
 export class MockTeasers {
-  constructor(root, drafts, images, { now = () => new Date().toISOString(), id16 = () => randomBytes(8).toString("hex") } = {}) {
+  constructor(root, drafts, images, { now = () => new Date().toISOString(), id16 = () => randomBytes(8).toString("hex"), projects = null, frames = null } = {}) {
     this.root = root;
     this.layers = readLayers(root);
-    this.details = existsSync(join(root, "projects.json"))
+    this.recordedDetails = existsSync(join(root, "projects.json"))
       ? JSON.parse(readFileSync(join(root, "projects.json"), "utf8")).projects.map((p) => JSON.parse(readFileSync(join(root, "projects", `${p.id}.json`), "utf8")))
       : [];
+    this.projects = projects;
+    this.frames = frames ?? (existsSync(join(root, "frames.json")) ? JSON.parse(readFileSync(join(root, "frames.json"), "utf8")) : []);
     this.drafts = drafts;
     this.images = images;
     this.now = now;
     this.id16 = id16;
   }
 
-  linksOf(pid) {
-    return currentLinks(this.details.find((d) => d.id === pid));
+  currentDetails() {
+    if (!this.projects) return this.recordedDetails;
+    const list = this.projects.get("/projects")?.body?.projects ?? [];
+    return list.map((p) => this.projects.get(`/projects/${p.id}`)?.body).filter(Boolean);
+  }
+
+  detailOf(pid) {
+    return this.projects ? (this.projects.get(`/projects/${pid}`)?.status === 200 ? this.projects.get(`/projects/${pid}`).body : undefined) : this.recordedDetails.find((d) => d.id === pid);
   }
 
   /** `{status, body, type?}` for a GET, or null. */
   get(url) {
     if (url.pathname === "/posts/ready") {
-      const r = readyPosts(this.drafts, url.searchParams, (pid) => this.linksOf(pid));
+      const r = readyPosts(this.drafts, url.searchParams, (pid) => this.detailOf(pid), this.frames);
       return r.status === 200 ? r : { status: r.status, body: { detail: r.detail } };
     }
     const at = layerPath(url.pathname);
     if (!at) return null;
+    const details = this.currentDetails();
     if (at.what === "image") {
       // Both names are checked before either reaches the path, so neither can step out of the fixture.
-      const known = ID.test(at.pid) && this.details.some((d) => d.id === at.pid) && /^[a-z0-9-]+$/.test(at.bg);
+      const known = ID.test(at.pid) && details.some((d) => d.id === at.pid) && /^[a-z0-9-]+$/.test(at.bg);
       const file = known && join(this.root, "projects", at.pid, "backgrounds", `${at.bg}.png`);
       return known && existsSync(file)
         ? { status: 200, body: readFileSync(file), type: "image/png" }
         : { status: 404, body: { detail: `no background ${at.bg}` } };
     }
-    return readLayer(this.layers, this.details, this.drafts, at);
+    return readLayer(this.layers, details, this.drafts, at);
   }
 
   /** `{status, body}` for a POST, or null. */
@@ -245,7 +272,7 @@ export class MockTeasers {
   teaserDraft(pid, number, b, fail) {
     if (!TEASER.test(number)) return fail(404, `teasers are numbered T1, T2…, not '${number}'`);
     if (typeof b?.to !== "string" || !ADDRESS.test(b.to)) return fail(422, "to is a wallet address");
-    if (!this.details.some((d) => d.id === pid)) return fail(404, `no project '${pid}'`);
+    if (!this.detailOf(pid)) return fail(404, `no project '${pid}'`);
     const from = teaserDrafts(this.drafts, pid).filter((d) => d.draft.teaser.number === number).sort(newestFirst)[0];
     if (!from) return fail(503, `the mock renders nothing, and the fixture has no draft of ${number} to copy`);
     const id = this.id16();

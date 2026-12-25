@@ -266,15 +266,15 @@ describe("teaser project authoring: the mock keeps it in memory, the hosted demo
       return mine.length > 0 && mine.every((c) => c.passed);
     };
     const draft = detail.files.find((f) => f.status === "draft" && f.kind !== "teasers" && passing(f));
-    if (!draft) return;
-    const path = `/projects/${recorded.id}/files/${draft.kind}/${draft.id}/${draft.version}`;
+    expect(draft, "the recorded project carries a draft file with passing SingGuard verdicts").toBeTruthy();
+    const path = `/projects/${recorded.id}/files/${draft!.kind}/${draft!.id}/${draft!.version}`;
     const approved = (await fromMock("POST", `${path}/review`, { decision: "approve", by: "parity" })).body as ProjectFile;
     expect(approved.status).toBe("approved");
     expect(approved.doc).toMatchObject({ status: "approved", approved_by: "parity" });
     // An approved file never changes: saving it again is refused (a change is a new version).
     expect((await fromMock("POST", path, { doc: saveDoc(approved.doc) })).status).toBe(409);
     const after = (await fromMock("GET", `/projects/${recorded.id}`)).body as ProjectDetail;
-    expect(after.files.find((f) => f.kind === draft.kind && f.id === draft.id)?.status).toBe("approved");
+    expect(after.files.find((f) => f.kind === draft!.kind && f.id === draft!.id)?.status).toBe("approved");
   });
 });
 
@@ -360,8 +360,16 @@ describe("a teaser's layers: the mock takes argus-mint's writes in memory, the h
     expect((await fromMock("POST", `/drafts/${approved.id}/posted`, { ...post, at: "2026-11-18T09:30:00" })).status, "no time zone").toBe(422);
     expect((await fromMock("POST", `/drafts/${approved.id}/posted`, { ...post, url: "ftp://x" })).status, "not http(s)").toBe(422);
     const after = (await fromMock("GET", "/posts/ready")).body as ReadyTeasers;
-    expect(after.items.find((i) => i.id === approved.id)).toMatchObject({ posted: true });
+    expect(after.items.find((i) => i.id === approved.id)).toMatchObject({ posted: true, current: true });
     const detail = (await fromMock("GET", `/drafts/${approved.id}`)).body as DraftDetail;
     expect(detail.posts?.filter((p) => p.where === "parity")).toHaveLength(1);
+
+    // Wire 1.23: retiring the frame an approved teaser was made with drops it from GET /posts/ready in both stand-ins.
+    const m = demo();
+    expect((m.get("/posts/ready").body as ReadyTeasers).items.some((i) => i.id === approved.id)).toBe(true);
+    const frame = detail.draft.frame!;
+    await same(m, "POST", `/frames/${frame.id}/${frame.version}/review`, { decision: "retire", by: "parity" });
+    const afterRetire = (await same(m, "GET", "/posts/ready")) as ReadyTeasers;
+    expect(afterRetire.items.some((i) => i.id === approved.id)).toBe(false);
   });
 });

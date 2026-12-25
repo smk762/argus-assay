@@ -3,7 +3,7 @@
   "service": "argus-mint",
   "version": "0.5.1.dev15+g0845c2cd2",
   "status": "ok",
-  "started_at": "2026-12-25T05:56:01Z",
+  "started_at": "2026-12-25T06:18:55Z",
   "wire": {
     "wire_version": "1.23"
   },
@@ -18,7 +18,7 @@
     "library": true,
     "edit_text": true,
     "auto_moderate": false,
-    "check_templates": true,
+    "check_templates": false,
     "author_catalogue": true,
     "backgrounds": true,
     "teasers": true,
@@ -30,19 +30,19 @@
     "darkroom": {
       "ok": true,
       "detail": null,
-      "latency_ms": 1.3,
+      "latency_ms": 0.8,
       "required": true
     },
     "writer": {
       "ok": true,
       "detail": null,
-      "latency_ms": 1.3,
+      "latency_ms": 0.8,
       "required": true
     },
     "ipfs": {
       "ok": true,
       "detail": null,
-      "latency_ms": 1.2,
+      "latency_ms": 0.8,
       "required": true
     }
   },

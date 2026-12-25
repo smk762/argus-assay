@@ -116,9 +116,10 @@ function demoAnswer<T>({ status, body }: DemoResponse): T {
   return body as T;
 }
 
-async function getJson<T>(path: string): Promise<T> {
+async function getJson<T>(path: string, auth = false): Promise<T> {
   if (staticDemo()) return demoAnswer<T>((await demoMint()).get(path));
-  const response = await fetch(`${mintUrl()}${path}`);
+  const h = headers(false, auth);
+  const response = Object.keys(h).length ? await fetch(`${mintUrl()}${path}`, { headers: h }) : await fetch(`${mintUrl()}${path}`);
   if (!response.ok) throw new ApiError(await readError(response), response.status);
   return (await response.json()) as T;
 }
@@ -278,8 +279,8 @@ export async function decide(
   return post(`/${PLURAL[kind]}/${encodeURIComponent(id)}/${version}/review`, { decision, by }, true);
 }
 
-export const getProjects = (): Promise<ProjectList> => getJson("/projects");
-export const getProject = (id: string): Promise<ProjectDetail> => getJson(`/projects/${encodeURIComponent(id)}`);
+export const getProjects = (): Promise<ProjectList> => getJson("/projects", true);
+export const getProject = (id: string): Promise<ProjectDetail> => getJson(`/projects/${encodeURIComponent(id)}`, true);
 
 const projectFilePath = (project: string, kind: ProjectFile["kind"], item: string, version: number): string =>
   `/projects/${encodeURIComponent(project)}/files/${encodeURIComponent(kind)}/${encodeURIComponent(item)}/${version}`;

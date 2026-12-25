@@ -1,5 +1,5 @@
 {
-  "id": "906ee3b017f44592",
+  "id": "d2c6ee48b2659f0d",
   "status": "pending",
   "awaiting": [
     "owner"
@@ -99,7 +99,7 @@
     },
     "edits": [],
     "auto_check": {
-      "at": "2026-12-25T05:56:20.905844Z",
+      "at": "2026-12-25T06:19:15.768341Z",
       "image_sha256": "725def1b9a92704e5b8c7873887550f42427965c03ad946fb7469a05d4398169",
       "passed": false,
       "checks": [
@@ -111,7 +111,7 @@
         "auto-moderation is off: the moderator decides"
       ],
       "identity": {
-        "at": "2026-12-25T05:56:20.887833Z",
+        "at": "2026-12-25T06:19:15.749805Z",
         "art_sha256": "5891f520d430238f07b72d9fe76011d8a54e470cf48c926bbafdfdfc7f8ae67e",
         "presence": "viewpoint",
         "outcome": "skipped",
@@ -129,13 +129,13 @@
     },
     "art_sha256": "5891f520d430238f07b72d9fe76011d8a54e470cf48c926bbafdfdfc7f8ae67e",
     "image_sha256": "725def1b9a92704e5b8c7873887550f42427965c03ad946fb7469a05d4398169",
-    "created_at": "2026-12-25T05:56:20.887780Z",
+    "created_at": "2026-12-25T06:19:15.749753Z",
     "reviews": [
       {
         "role": "moderator",
         "decision": "approved",
         "by": "moderator-1",
-        "at": "2026-12-25T05:56:20.920680Z",
+        "at": "2026-12-25T06:19:15.781999Z",
         "image_sha256": "725def1b9a92704e5b8c7873887550f42427965c03ad946fb7469a05d4398169",
         "note": ""
       }

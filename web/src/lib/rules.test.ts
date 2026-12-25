@@ -238,10 +238,10 @@ describe("every write is gated on /health before it reaches the wire (rule 2)", 
   });
 
   it("sends from api.ts only through its known request helpers, with a literal method", () => {
-    // The functions that call fetch themselves: the tape, GET, POST and the frame preview. A new one (a
+    // The functions that call fetch themselves: the tape, GET, POST, a training candidate image and the frame preview. A new one (a
     // `request(method, ...)` helper, say) fails here until its writes are found by the checks above.
     const fetching = [...functionsOf(api)].filter(([, body]) => /\bfetch\(/.test(body)).map(([name]) => name);
-    expect(fetching.sort()).toEqual(["demoMint", "getJson", "post", "previewFrame"]);
+    expect(fetching.sort()).toEqual(["demoMint", "fetchTrainingCandidate", "getJson", "post", "previewFrame"]);
     for (const m of api.matchAll(/\bmethod\s*[:,}]\s*(.{0,12})/g)) expect(m[0], "a method that isn't a literal").toMatch(/^method:\s*"(?:GET|POST)"/);
   });
 });

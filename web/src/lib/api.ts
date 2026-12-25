@@ -390,11 +390,28 @@ export async function startTrainingStep(project: string, identity: string, versi
   return post(`${trainingPath(project, identity, version)}/${encodeURIComponent(step)}`, {}, true);
 }
 
-/** A training candidate's PNG. */
-export const trainingCandidate = (project: string, identity: string, version: number, n: number): string =>
-  staticDemo()
-    ? tapeFile(`projects/${encodeURIComponent(project)}/training/${encodeURIComponent(identity)}-v${version}/${n}.png`)
-    : imageUrl(`${trainingPath(project, identity, version)}/candidates/${n}`);
+/** A training candidate's PNG on the static demo's tape. Live argus-mint needs the moderator token (fetchTrainingCandidate). */
+export const trainingCandidate = (project: string, identity: string, version: number, n: number): string => {
+  if (!staticDemo()) throw new ApiError("A live training candidate needs the moderator token (fetchTrainingCandidate).", 401);
+  return tapeFile(`projects/${encodeURIComponent(project)}/training/${encodeURIComponent(identity)}-v${version}/${n}.png`);
+};
+
+/** A training candidate's PNG (moderator token), as an object URL for an <img>. Revoke it when done. */
+export async function fetchTrainingCandidate(
+  project: string,
+  identity: string,
+  version: number,
+  n: number,
+  signal?: AbortSignal,
+): Promise<string> {
+  if (staticDemo()) throw new ApiError("The static demo reads its candidates from the tape.", 503);
+  const response = await fetch(`${mintUrl()}${trainingPath(project, identity, version)}/candidates/${n}`, {
+    headers: headers(false, true),
+    signal,
+  });
+  if (!response.ok) throw new ApiError(await readError(response), response.status);
+  return URL.createObjectURL(await response.blob());
+}
 
 /** A frame (any status) on existing art, as an object URL for an <img>. Revoke it when done. */
 export async function previewFrame(

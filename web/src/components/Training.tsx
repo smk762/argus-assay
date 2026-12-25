@@ -7,13 +7,14 @@
  * captions, the LoRA, proof's evaluation and what was pinned. The one button runs argus-mint's `next`
  * step and no other: the page never picks a step, skips one or starts two.
  */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { getTraining, startTrainingStep, trainingCandidate } from "@/lib/api";
+import { ApiError, fetchTrainingCandidate, getTraining, startTrainingStep, trainingCandidate } from "@/lib/api";
 import { staticDemo } from "@/lib/demo";
 import { JOB_STATUS, STEP_STATUS, TRAINING_STEPS } from "@/lib/status";
 import { when } from "@/lib/time";
-import type { IdentityTrainingView, ProjectFile, StepRun } from "@/lib/types";
+import { onTokenChange } from "@/lib/token";
+import type { Candidate, IdentityTrainingView, ProjectFile, StepRun } from "@/lib/types";
 
 import { DocLink, Hash, StatusBadge, useLoad } from "./bits";
 import { useMint } from "./MintProvider";
@@ -75,6 +76,166 @@ function RunLine({ run }: { run: StepRun }) {
   );
 }
 
+function LiveCandidateItem({
+  projectId,
+  identity,
+  version,
+  candidate: c,
+  tokenEpoch,
+  onAuthRefused,
+}: {
+  projectId: string;
+  identity: string;
+  version: number;
+  candidate: Candidate;
+  tokenEpoch: number;
+  onAuthRefused: () => void;
+}) {
+  const itemRef = useRef<HTMLLIElement | null>(null);
+  const [near, setNear] = useState(() => typeof IntersectionObserver === "undefined");
+  const key = `${projectId}/${identity}@${version}/${c.n}:${c.sha256}:${tokenEpoch}`;
+  const [loaded, setLoaded] = useState<{ key: string; url: string | null; failed?: boolean } | null>(null);
+
+  useEffect(() => {
+    if (near || typeof IntersectionObserver === "undefined") return;
+    const el = itemRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setNear(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "200px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [near]);
+
+  useEffect(() => {
+    if (!near) return;
+    let active = true;
+    let objectUrl: string | null = null;
+    const controller = new AbortController();
+    fetchTrainingCandidate(projectId, identity, version, c.n, controller.signal)
+      .then((url) => {
+        if (!active) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        objectUrl = url;
+        setLoaded({ key, url });
+      })
+      .catch((e) => {
+        if (!active || controller.signal.aborted) return;
+        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+          onAuthRefused();
+          return;
+        }
+        setLoaded({ key, url: null, failed: true });
+      });
+    return () => {
+      active = false;
+      controller.abort();
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        objectUrl = null;
+      }
+    };
+  }, [near, key, projectId, identity, version, c.n, onAuthRefused]);
+
+  const src = loaded?.key === key ? loaded.url : null;
+  const failed = loaded?.key === key && Boolean(loaded.failed);
+  return (
+    <li ref={itemRef} className="text-caption">
+      {src ? (
+        <img
+          src={src}
+          alt={`Candidate ${c.n}, seed ${c.seed}`}
+          width={c.request.width}
+          height={c.request.height}
+          className="aspect-square w-full rounded bg-base-900 object-cover"
+        />
+      ) : (
+        <div
+          role="img"
+          aria-label={failed ? `Candidate ${c.n} unavailable` : `Loading candidate ${c.n}`}
+          className="flex aspect-square w-full items-center justify-center rounded bg-base-900 text-caption text-text-muted"
+        >
+          {failed ? "unavailable" : null}
+        </div>
+      )}
+      #{c.n} <Hash value={c.sha256} chars={6} />
+    </li>
+  );
+}
+
+function Candidates({
+  projectId,
+  identity,
+  version,
+  candidates,
+}: {
+  projectId: string;
+  identity: string;
+  version: number;
+  candidates: Candidate[];
+}) {
+  const { hasToken } = useMint();
+  const [tokenEpoch, setTokenEpoch] = useState(0);
+  const [refusedEpoch, setRefusedEpoch] = useState<number | null>(null);
+  useEffect(() => onTokenChange(() => setTokenEpoch((n) => n + 1)), []);
+  const onAuthRefused = useCallback(() => setRefusedEpoch(tokenEpoch), [tokenEpoch]);
+
+  if (staticDemo()) {
+    return (
+      <ul className="mt-1 grid grid-cols-3 gap-2 sm:grid-cols-6">
+        {candidates.map((c, i) => (
+          <li key={c.n} className="text-caption">
+            <img
+              src={trainingCandidate(projectId, identity, version, c.n)}
+              alt={`Candidate ${c.n}, seed ${c.seed}`}
+              width={c.request.width}
+              height={c.request.height}
+              loading={i === 0 ? undefined : "lazy"}
+              className="aspect-square w-full rounded bg-base-900 object-cover"
+            />
+            #{c.n} <Hash value={c.sha256} chars={6} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  const refused = refusedEpoch === tokenEpoch;
+  if (!hasToken || refused) {
+    return (
+      <Notice tone={refused ? "warning" : "info"} className="mt-1">
+        {refused
+          ? "argus-mint refused the moderator token: set the moderator token to see candidates."
+          : "Set the moderator token to see candidates."}
+      </Notice>
+    );
+  }
+
+  return (
+    <ul className="mt-1 grid grid-cols-3 gap-2 sm:grid-cols-6">
+      {candidates.map((c) => (
+        <LiveCandidateItem
+          key={c.n}
+          projectId={projectId}
+          identity={identity}
+          version={version}
+          candidate={c}
+          tokenEpoch={tokenEpoch}
+          onAuthRefused={onAuthRefused}
+        />
+      ))}
+    </ul>
+  );
+}
+
 function Record({ projectId, view }: { projectId: string; view: IdentityTrainingView }) {
   const r = view.record;
   if (!r) return <p className="text-small text-text-muted">argus-mint has no training record for this identity version yet: no step has run.</p>;
@@ -86,21 +247,7 @@ function Record({ projectId, view }: { projectId: string; view: IdentityTraining
       {r.candidates?.length ? (
         <div>
           <h5 className="text-caption text-text-muted">Candidates ({r.candidates.length})</h5>
-          <ul className="mt-1 grid grid-cols-3 gap-2 sm:grid-cols-6">
-            {r.candidates.map((c, i) => (
-              <li key={c.n} className="text-caption">
-                <img
-                  src={trainingCandidate(projectId, view.identity, view.version, c.n)}
-                  alt={`Candidate ${c.n}, seed ${c.seed}`}
-                  width={c.request.width}
-                  height={c.request.height}
-                  loading={i === 0 ? undefined : "lazy"}
-                  className="aspect-square w-full rounded bg-base-900 object-cover"
-                />
-                #{c.n} <Hash value={c.sha256} chars={6} />
-              </li>
-            ))}
-          </ul>
+          <Candidates projectId={projectId} identity={view.identity} version={view.version} candidates={r.candidates} />
         </div>
       ) : null}
       {r.failed?.length ? (

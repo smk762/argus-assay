@@ -6,6 +6,7 @@ import {
   checkTemplate,
   createDraft,
   decide,
+  fetchTrainingCandidate,
   getProject,
   getProjects,
   makeTeaserDraft,
@@ -19,6 +20,7 @@ import {
   saveProjectFile,
   startBackgrounds,
   startTrainingStep,
+  trainingCandidate,
 } from "./api";
 import type { Health } from "./types";
 
@@ -273,5 +275,32 @@ describe("frameFont", () => {
       expect(() => frameFont("card-green", 1, font), font).toThrow(/outside its fonts/);
     expect(frameFont("card-green", 1, "fonts/A B.ttf")).toMatch(/\/frames\/card-green\/1\/fonts\/fonts\/A%20B\.ttf$/);
     expect(frameFont("card-green", 1, "..A.ttf")).toMatch(/\/fonts\/\.\.A\.ttf$/);
+  });
+});
+
+describe("training candidate images", () => {
+  it("fetches a candidate with the moderator token in Authorization, never in the URL, and returns an object URL", async () => {
+    vi.stubGlobal("sessionStorage", { getItem: () => "cand-secret-tok", setItem: () => {}, removeItem: () => {} });
+    const createSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:http://localhost/cand-7");
+    const fetch = vi.fn(async () => new Response(new Blob(["png-bytes"], { type: "image/png" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+    const url = await fetchTrainingCandidate("example-teasers", "keeper", 1, 7);
+    expect(url).toBe("blob:http://localhost/cand-7");
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    const [reqUrl, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(reqUrl).toMatch(/\/projects\/example-teasers\/identities\/keeper\/1\/training\/candidates\/7$/);
+    expect(reqUrl).not.toContain("cand-secret-tok");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer cand-secret-tok");
+    createSpy.mockRestore();
+  });
+
+  it("surfaces 401 and 403 refusals as ApiError with argus-mint's message", async () => {
+    vi.stubGlobal("sessionStorage", { getItem: () => "wrong-tok", setItem: () => {}, removeItem: () => {} });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail: "invalid moderator token" }), { status: 401 })));
+    await expect(fetchTrainingCandidate("example-teasers", "keeper", 1, 1)).rejects.toMatchObject({
+      message: "invalid moderator token",
+      status: 401,
+    });
+    expect(() => trainingCandidate("example-teasers", "keeper", 1, 1)).toThrow(ApiError);
   });
 });

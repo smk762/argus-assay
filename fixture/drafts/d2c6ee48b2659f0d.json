@@ -1,5 +1,5 @@
 {
-  "id": "b94616eb93372d0d",
+  "id": "d2c6ee48b2659f0d",
   "status": "pending",
   "awaiting": [
     "owner"
@@ -10,7 +10,7 @@
     "request": {
       "template_id": "shoreline",
       "template_version": 1,
-      "template_hash": "0x75d573efd82d19dc044108963445845bebb04c4039526f70deb0d4f5f7a12cfe",
+      "template_hash": "0x1259b9a3d462b75a713a4deade337196a65988a1ff17370b507a52c85f8d3a82",
       "model": "sdxl/juggernautXL_ragnarokBy/juggernautXL_ragnarokBy.safetensors",
       "loras": [],
       "sampling": {
@@ -52,28 +52,28 @@
       "project": {
         "id": "example-teasers",
         "version": 1,
-        "hash": "0xac63421674db2b5b97e4996fe07ab9ee6d443f7bfd80eff831f8a4341febe95c"
+        "hash": "0xe640b1875d31b45aa5fcf3c4759495d6f80202daec24490b57aa67774bfe7601"
       },
       "links": {
         "id": "example-teasers",
         "version": 2,
-        "hash": "0x90570e9522d1bdbd3a416dc7eebecdeac6494e3cc0d918e3d075563eee64755c"
+        "hash": "0xe88be5cb5911e537f310ac9967e1c315fb83f4a9279e4e1667fabb48f1f0d142"
       },
       "number": "T2",
       "line": {
         "id": "every-boat",
         "version": 1,
-        "hash": "0x4e9fbc743f6da614aeb9094f7a81e734714d3b78246a5605b9e08b2c6abc7b65"
+        "hash": "0x070f043c0c72954a34f9f1978b9356470ff2d21291a160bacc6379be3bf38a2c"
       },
       "identity": {
         "id": "lamp",
         "version": 1,
-        "hash": "0xf7726b392d8a0e700dfeca2cd141f661fb95de48a321e36ab1b288a3aa18f783"
+        "hash": "0x4523cd7a7dff2c144fab04de313aca8c6a4094da3599699404245d0c25bc1e5e"
       },
       "scene": {
         "id": "shoreline",
         "version": 1,
-        "hash": "0x75d573efd82d19dc044108963445845bebb04c4039526f70deb0d4f5f7a12cfe"
+        "hash": "0x1259b9a3d462b75a713a4deade337196a65988a1ff17370b507a52c85f8d3a82"
       },
       "presence": "viewpoint",
       "background": {
@@ -95,11 +95,11 @@
     "style": null,
     "library": null,
     "made_with": {
-      "argus-mint": "0.3.2.dev102+g0ea42b2a2"
+      "argus-mint": "0.5.1.dev15+g0845c2cd2"
     },
     "edits": [],
     "auto_check": {
-      "at": "2026-12-09T07:35:49.908936Z",
+      "at": "2026-12-25T06:19:15.768341Z",
       "image_sha256": "725def1b9a92704e5b8c7873887550f42427965c03ad946fb7469a05d4398169",
       "passed": false,
       "checks": [
@@ -111,7 +111,7 @@
         "auto-moderation is off: the moderator decides"
       ],
       "identity": {
-        "at": "2026-12-09T07:35:49.892181Z",
+        "at": "2026-12-25T06:19:15.749805Z",
         "art_sha256": "5891f520d430238f07b72d9fe76011d8a54e470cf48c926bbafdfdfc7f8ae67e",
         "presence": "viewpoint",
         "outcome": "skipped",
@@ -129,13 +129,13 @@
     },
     "art_sha256": "5891f520d430238f07b72d9fe76011d8a54e470cf48c926bbafdfdfc7f8ae67e",
     "image_sha256": "725def1b9a92704e5b8c7873887550f42427965c03ad946fb7469a05d4398169",
-    "created_at": "2026-12-09T07:35:49.892141Z",
+    "created_at": "2026-12-25T06:19:15.749753Z",
     "reviews": [
       {
         "role": "moderator",
         "decision": "approved",
         "by": "moderator-1",
-        "at": "2026-12-09T07:35:49.926852Z",
+        "at": "2026-12-25T06:19:15.781999Z",
         "image_sha256": "725def1b9a92704e5b8c7873887550f42427965c03ad946fb7469a05d4398169",
         "note": ""
       }

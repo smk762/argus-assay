@@ -11,7 +11,7 @@ import { Posts, TeaserMade } from "@/components/TeaserDraft";
 import { StepNav } from "@/components/StepNav";
 import { useMint } from "@/components/MintProvider";
 import { Button, Card, Collapsible, Kv, Notice, SectionTitle, Spinner } from "@/components/ui";
-import { draftImage, getDraft, getDrafts, getFrames, moderatorReview, ownerChallenge, ownerReview, publishDraft } from "@/lib/api";
+import { ApiError, draftImage, getDraft, getDrafts, getFrames, moderatorReview, ownerChallenge, ownerReview, publishDraft } from "@/lib/api";
 import { awaitingText, canPublish, checkpointName, isAutoReview, loraText, madeWith, moderatorCanReview, ownerCanReview, shortAddress } from "@/lib/status";
 import { cardContractUrl, networkFor } from "@/lib/chain";
 import { draftHref, FILTERS, parseFilter, queuePosition } from "@/lib/queue";
@@ -21,7 +21,15 @@ import { when } from "@/lib/time";
 import type { DraftDetail } from "@/lib/types";
 import { connectWallet, hasWallet, sameAddress, signMessage } from "@/lib/wallet";
 
-function ModeratorPanel({ d, onDone }: { d: DraftDetail; onDone: (d: DraftDetail) => void }) {
+function ModeratorPanel({
+  d,
+  onDone,
+  onConflict,
+}: {
+  d: DraftDetail;
+  onDone: (d: DraftDetail) => void;
+  onConflict: (message: string) => Promise<void>;
+}) {
   const { health, hasToken } = useMint();
   const [by, setBy] = useState(readReviewer);
   const [note, setNote] = useState("");
@@ -34,9 +42,13 @@ function ModeratorPanel({ d, onDone }: { d: DraftDetail; onDone: (d: DraftDetail
     setError(null);
     try {
       saveReviewer(by.trim());
-      onDone(await moderatorReview(d.id, approve, by.trim(), note.trim()));
+      onDone(await moderatorReview(d.id, approve, by.trim(), note.trim(), d.draft.image_sha256));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message);
+      if (e instanceof ApiError && e.status === 409) {
+        await onConflict(message);
+      }
     } finally {
       setBusy(false);
     }
@@ -238,12 +250,26 @@ function Draft({ id }: { id: string }) {
   const pos = queue.data ? queuePosition(queue.data.items, id, filter) : null;
   const frames = useLoad(() => getFrames());
   const [updated, setUpdated] = useState<DraftDetail | null>(null);
+  const [conflict, setConflict] = useState<string | null>(null);
   const [showArt, setShowArt] = useState(false);
   const [editing, setEditing] = useState(false);
   const { health } = useMint();
   const d = updated ?? data;
   if (error) return <Notice tone="error">{error}</Notice>;
   if (!d) return <PageLoading title="Draft" />;
+  const applyUpdate = (next: DraftDetail) => {
+    setConflict(null);
+    setUpdated(next);
+  };
+  const reloadAfterConflict = async (message: string) => {
+    try {
+      const fresh = await getDraft(d.id);
+      setUpdated(fresh);
+      setConflict(moderatorCanReview(fresh.status, fresh.awaiting) ? null : message);
+    } catch {
+      // Keep mint's 409 message visible even if reloading the draft fails.
+    }
+  };
   const draft = d.draft;
   // A teaser draft (argus-mint's `kind`): its text is the reviewed line's, so there is no editor and no bio,
   // and its record is the files it was made from rather than a template.
@@ -307,10 +333,11 @@ function Draft({ id }: { id: string }) {
         </div>
         <div className="space-y-4">
           {d.awaiting.length && d.status === "pending" ? <Notice tone="warning">{awaitingText(d.awaiting)}.</Notice> : null}
-          <AutoCheckPanel d={d} onDone={setUpdated} />
-          <ModeratorPanel d={d} onDone={setUpdated} />
-          <OwnerPanel d={d} onDone={setUpdated} />
-          <PublishPanel d={d} onDone={setUpdated} />
+          <AutoCheckPanel d={d} onDone={applyUpdate} />
+          {conflict ? <Notice tone="error">{conflict}</Notice> : null}
+          <ModeratorPanel d={d} onDone={applyUpdate} onConflict={reloadAfterConflict} />
+          <OwnerPanel d={d} onDone={applyUpdate} />
+          <PublishPanel d={d} onDone={applyUpdate} />
           {teaser ? <Posts posts={d.posts ?? []} /> : null}
           {!teaser && draft.frame && d.status !== "published" && health?.capabilities.edit_text && !editing ? (
             <Card>

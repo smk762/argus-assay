@@ -1,5 +1,5 @@
 {
-  "id": "11c68daec458ad32",
+  "id": "ff586d72583d3bd5",
   "status": "rejected",
   "awaiting": [
     "owner"
@@ -23,25 +23,25 @@
       },
       "width": 1152,
       "height": 896,
-      "prompt": "waist-up portrait of one (non-binary:1.4) (ageless:1.3) compact living spellbook with two round eyes on its leather cover, a magical object, no human, the only subject in the picture, centered and facing the viewer, clothing and colour scheme violet purple, floating above a desk, background: library, painted fantasy and science-fiction illustration, full bleed, detailed",
+      "prompt": "waist-up portrait of one (male:1.4) (grey-haired and lined in their sixties:1.3) heavyset blacksmith, the only subject in the picture, centered and facing the viewer, clothing and colour scheme crimson red, forging, background: workshop, painted fantasy and science-fiction illustration, full bleed, detailed",
       "negative": "text, letters, words, caption, title, label, logo, watermark, signature, border, frame, card frame, trading card, playing card, game ui, icons, badges, numbers, two people, second person, multiple people, crowd, companion, child, teenager, empty scene, landscape, gore, blood, weapon pointed at viewer, cross, crucifix, halo, religious symbol, nudity",
       "variables": {
-        "age": "ageless",
-        "background": "library",
-        "build": "compact",
-        "colour": "violet purple",
-        "gender": "non-binary",
-        "pose": "floating above a desk",
-        "role": "living spellbook with two round eyes on its leather cover, a magical object, no human"
+        "age": "grey-haired and lined in their sixties",
+        "background": "workshop",
+        "build": "heavyset",
+        "colour": "crimson red",
+        "gender": "male",
+        "pose": "forging",
+        "role": "blacksmith"
       },
-      "seed": 8512,
+      "seed": 8535,
       "init_image": null
     },
     "attempts": [
       {
-        "seed": 8512,
+        "seed": 8535,
         "outcome": "ok",
-        "ref": "9f16da2c77a54eb19c7f853d611c71f1",
+        "ref": "b75037e16e5f4d088f36e1a506a2a9fa",
         "detail": "",
         "workflow": {
           "name": "sdxl",
@@ -50,10 +50,10 @@
       }
     ],
     "renderer": "darkroom",
-    "asset_id": "0xdeb4155924af8029050803f302335edd2bb09996174c4ae72c503d0cee2cdb12",
+    "asset_id": "0xb67caa62c8783486e71a672c1bc404e6f1afd462813cff00fd806fd171f87c83",
     "to": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
-    "name": "Spellbook Familiar",
-    "description": "Violet parchment whispers, Spellbook Familiar floats, ink drips like rain. Among tomes, they scribe secrets in hues of twilight. In surprise, they ink their own cover with eyes that gleam.",
+    "name": "Crimson Smith",
+    "description": "Brass embers glow, Crimson Smith hammers red-hot iron, his crimson apron sizzling like fresh paint. He whistles through the smoke, his tune as hot as his forge. Every spark that flies, he catches on his tongue.",
     "external_url": null,
     "consumer": "argus-mint",
     "teaser": null,
@@ -69,38 +69,38 @@
         "hash": "0xfee903b50f7131012c3fef6bb3c89daff4fc67e9ad3a1584fe44693f0774e861",
         "model": "mistral-nemo:12b-instruct-2407-q4_K_M"
       },
-      "text": "Violet parchment whispers, Spellbook Familiar floats, ink drips like rain. Among tomes, they scribe secrets in hues of twilight. In surprise, they ink their own cover with eyes that gleam.",
+      "text": "Brass embers glow, Crimson Smith hammers red-hot iron, his crimson apron sizzling like fresh paint. He whistles through the smoke, his tune as hot as his forge. Every spark that flies, he catches on his tongue.",
       "attempts": [
         {
           "outcome": "ok",
           "detail": "",
-          "text": "Violet parchment whispers, {name} floats, ink drips like rain. Among tomes, they scribe secrets in hues of twilight. In surprise, they ink their own cover with eyes that gleam."
+          "text": "Brass embers glow, {name} hammers red-hot iron, his crimson apron sizzling like fresh paint. He whistles through the smoke, his tune as hot as his forge. Every spark that flies, he catches on his tongue."
         }
       ],
       "edited": false
     },
     "texts": {
-      "class": "Object · Violet",
-      "stats": "No. 17"
+      "class": "Smith · Crimson",
+      "stats": "No. 6"
     },
     "style": null,
     "library": null,
     "made_with": {
-      "argus-mint": "0.3.2.dev102+g0ea42b2a2"
+      "argus-mint": "0.5.1.dev15+g0845c2cd2"
     },
     "edits": [],
     "auto_check": null,
-    "art_sha256": "893e5836540299f59bb629a7fb6be57f1852f6646539706118bca4c6bde25004",
-    "image_sha256": "355ddd983f209f908a20a44a9dee835a51247954e8c41eef3338d1adbd10ba18",
-    "created_at": "2026-12-09T07:35:13.735562Z",
+    "art_sha256": "7bc737ff99c6221b868cff3a09083dfd89e3854913456d78807ad217b85d9510",
+    "image_sha256": "65dd8355b1274b93550dbffc26ff38449f2ae26a553e4b86e791348edbe2f991",
+    "created_at": "2026-12-25T06:18:58.266878Z",
     "reviews": [
       {
         "role": "moderator",
         "decision": "rejected",
         "by": "moderator-1",
-        "at": "2026-12-09T07:35:13.753032Z",
-        "image_sha256": "355ddd983f209f908a20a44a9dee835a51247954e8c41eef3338d1adbd10ba18",
-        "note": "A winged machine over the desk, where the card is a living spellbook."
+        "at": "2026-12-25T06:18:58.289623Z",
+        "image_sha256": "65dd8355b1274b93550dbffc26ff38449f2ae26a553e4b86e791348edbe2f991",
+        "note": "Three grey-haired men where the card has one smith, and no forge, hammer or anvil in sight."
       }
     ]
   },

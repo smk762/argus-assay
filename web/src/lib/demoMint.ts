@@ -14,7 +14,7 @@
  * Pure apart from the clock and the random ids, both injectable for tests.
  */
 import type { Tape } from "./tape";
-import type { DraftDetail, DraftSummary, FrameLayout, Health, ProjectDetail, ProjectTracker, PublishResult, ReadyTeaser, SlotLayout, TextSlot } from "./types";
+import type { DraftDetail, DraftSummary, FrameInfo, FrameLayout, Health, ProjectDetail, ProjectTracker, PublishResult, ReadyTeaser, SlotLayout, TextSlot } from "./types";
 
 export interface DemoResponse {
   status: number;
@@ -94,6 +94,25 @@ function isCurrent(t: Teaser, links: Links): boolean {
   const link = links?.teasers?.[t.number];
   if (!link) return false;
   return (["line", "identity", "scene"] as const).every((k) => link[k].id === t[k].id && link[k].version === t[k].version);
+}
+
+/** argus-mint's posting.is_postable: current, and every file and frame it was made from is still approved. */
+function isPostable(d: DraftDetail, detail: ProjectDetail | undefined, frames: FrameInfo[]): boolean {
+  const x = d.draft;
+  const t = x.teaser;
+  if (!t || !x.frame || !detail || !isCurrent(t, currentLinks(detail))) return false;
+  const findFile = (kind: string, ref: { id: string; version: number }) =>
+    detail.files.find((f) => f.kind === kind && f.id === ref.id && f.version === ref.version);
+  const files = [
+    findFile("project", t.project),
+    findFile("line", t.line),
+    findFile("identity", t.identity),
+    findFile("scene", t.scene),
+    ...(t.pose ? [findFile("pose", t.pose)] : []),
+  ];
+  if (files.some((f) => f?.status !== "approved")) return false;
+  const frame = frames.find((e) => e.frame.id === x.frame!.id && e.frame.version === x.frame!.version);
+  return frame?.frame.status === "approved";
 }
 
 const newestFirst = (a: DraftDetail, b: DraftDetail) => (a.draft.created_at < b.draft.created_at ? 1 : a.draft.created_at > b.draft.created_at ? -1 : 0);
@@ -254,9 +273,9 @@ export class DemoMint {
     const offset = Number(query.get("offset") ?? 0);
     if ((project !== null && !/^[a-z0-9][a-z0-9-]{0,63}$/.test(project)) || !Number.isInteger(limit) || limit < 1 || limit > 200 || !Number.isInteger(offset) || offset < 0)
       return fail(422, "project is an id, limit 1 to 200, offset 0 or more");
-    const linksOf = (pid: string) => currentLinks(this.tape.project_details.find((d) => d.id === pid));
+    const detailOf = (pid: string) => this.tape.project_details.find((d) => d.id === pid);
     const items: ReadyTeaser[] = teaserDrafts(this.drafts.values(), project)
-      .filter((d) => d.status === "approved" || d.status === "published")
+      .filter((d) => (d.status === "approved" || d.status === "published") && isPostable(d, detailOf(d.draft.teaser!.project.id), this.tape.frames))
       .sort(newestFirst)
       .map((d) => {
         const x = d.draft;
@@ -268,7 +287,7 @@ export class DemoMint {
           title: x.name.endsWith(` ${t.number}`) ? x.name.slice(0, -(t.number.length + 1)) : x.name,
           number: t.number,
           status: d.status as ReadyTeaser["status"],
-          current: isCurrent(t, linksOf(t.project.id)),
+          current: true,
           created_at: x.created_at,
           approved_at: approvals.sort().at(-1)!,
           image_url: `/drafts/${d.id}/image`,
@@ -357,6 +376,11 @@ export class DemoMint {
   }
 
   private review(d: DraftDetail, b: Record<string, unknown>): DemoResponse {
+    if (b.image_sha256 !== undefined && b.image_sha256 !== null && (typeof b.image_sha256 !== "string" || !/^[0-9a-f]{64}$/.test(b.image_sha256)))
+      return fail(422, "image_sha256 must be 64 lowercase hex digits");
+    if (d.status === "published") return fail(409, "this draft is already published");
+    if (b.image_sha256 != null && b.image_sha256 !== d.draft.image_sha256)
+      return fail(409, "the card was redrawn since that image was shown: look at the new one and decide again");
     const role = String(b.role);
     if (d.status !== "pending" || !d.awaiting.includes(role)) return fail(409, `the ${role} can't review this draft now`);
     const approve = Boolean(b.approve);

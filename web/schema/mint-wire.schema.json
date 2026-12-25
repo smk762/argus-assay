@@ -3,10 +3,49 @@
     "ArtSource": {
       "additionalProperties": false,
       "description": "Existing art to preview a frame on: a draft's render, or a sample's.",
+      "oneOf": [
+        {
+          "properties": {
+            "draft": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "n": {
+              "type": "null"
+            },
+            "sample": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "draft"
+          ]
+        },
+        {
+          "properties": {
+            "draft": {
+              "type": "null"
+            },
+            "n": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "sample": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "sample",
+            "n"
+          ]
+        }
+      ],
       "properties": {
         "draft": {
           "anyOf": [
             {
+              "minLength": 1,
               "type": "string"
             },
             {
@@ -19,6 +58,7 @@
         "n": {
           "anyOf": [
             {
+              "minimum": 0,
               "type": "integer"
             },
             {
@@ -31,6 +71,7 @@
         "sample": {
           "anyOf": [
             {
+              "minLength": 1,
               "type": "string"
             },
             {
@@ -795,6 +836,88 @@
     },
     "CardDraft": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "teaser"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "asset_id": {
+                "type": "null"
+              },
+              "bio": {
+                "type": "null"
+              },
+              "consumer": {
+                "type": "null"
+              },
+              "frame": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "library": {
+                "type": "null"
+              },
+              "style": {
+                "type": "null"
+              },
+              "teaser": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            },
+            "required": [
+              "teaser",
+              "frame"
+            ]
+          }
+        },
+        {
+          "if": {
+            "not": {
+              "properties": {
+                "kind": {
+                  "const": "teaser"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "asset_id": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "consumer": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "teaser": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "asset_id",
+              "consumer"
+            ]
+          }
+        }
+      ],
       "description": "Everything needed to publish a card, except the pins and the signature.\n\n``kind`` is ``card`` (a game card: ``asset_id``, ``consumer``, maybe a bio) or ``teaser``\n(an image and quote from a teaser project: ``teaser`` records what made it, and it has no\nasset id, consumer or bio). Both are reviewed the same way; ``to`` is the owner who signs.",
       "properties": {
         "art_sha256": {
@@ -879,6 +1002,8 @@
         "external_url": {
           "anyOf": [
             {
+              "maxLength": 2048,
+              "pattern": "^(https?://|ipfs://)",
               "type": "string"
             },
             {
@@ -1134,6 +1259,16 @@
     "ChallengeRequest": {
       "additionalProperties": false,
       "description": "POST /drafts/{id}/challenge: the owner asks for the message to sign.\n\n``action: review`` with ``approve``; ``action: edit`` with the exact ``edit`` it will authorise.",
+      "if": {
+        "properties": {
+          "action": {
+            "const": "edit"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
       "properties": {
         "action": {
           "default": "review",
@@ -1160,6 +1295,18 @@
           ],
           "default": null
         }
+      },
+      "then": {
+        "properties": {
+          "edit": {
+            "not": {
+              "type": "null"
+            }
+          }
+        },
+        "required": [
+          "edit"
+        ]
       },
       "title": "ChallengeRequest",
       "type": "object"
@@ -1189,7 +1336,17 @@
     },
     "CreateDraft": {
       "additionalProperties": false,
-      "description": "POST /drafts. The template, frame and bio are named by id and version, never by path.\n\nEither render (``variables``, ``seed``, optionally ``model``), or take a pre-rendered\n``library`` entry, whose variables, seed and checkpoint then apply.",
+      "description": "POST /drafts. The template, frame and bio are named by id and version, never by path.\n\nEither render (``variables``, ``seed``, optionally ``model``), or take a pre-rendered\n``library`` entry. When ``library`` is set, that entry's variables, seed and checkpoint\napply: ``variables`` and ``model`` may be left out or must match the entry, ``seed`` is\nignored, and ``loras`` must be empty.",
+      "if": {
+        "properties": {
+          "library": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "library"
+        ]
+      },
       "properties": {
         "asset": {
           "anyOf": [
@@ -1208,6 +1365,7 @@
         "asset_id": {
           "anyOf": [
             {
+              "pattern": "^0x[0-9a-fA-F]{64}$",
               "type": "string"
             },
             {
@@ -1237,6 +1395,8 @@
         "external_url": {
           "anyOf": [
             {
+              "maxLength": 2048,
+              "pattern": "^(https?://|ipfs://)",
               "type": "string"
             },
             {
@@ -1316,6 +1476,7 @@
           "$ref": "#/$defs/Ref"
         },
         "texts": {
+          "additionalProperties": false,
           "maxProperties": 16,
           "patternProperties": {
             "^[a-z][a-z0-9_]{0,31}$": {
@@ -1327,6 +1488,7 @@
           "type": "object"
         },
         "to": {
+          "pattern": "^0x[0-9a-fA-F]{40}$",
           "title": "To",
           "type": "string"
         },
@@ -1343,6 +1505,13 @@
         "to",
         "name"
       ],
+      "then": {
+        "properties": {
+          "loras": {
+            "maxItems": 0
+          }
+        }
+      },
       "title": "CreateDraft",
       "type": "object"
     },
@@ -1351,6 +1520,7 @@
       "description": "POST /projects/{id}/teasers/{n}/draft. Everything else comes from the project's reviewed files.",
       "properties": {
         "to": {
+          "pattern": "^0x[0-9a-fA-F]{40}$",
           "title": "To",
           "type": "string"
         }
@@ -1673,6 +1843,7 @@
           "anyOf": [
             {
               "maxLength": 120,
+              "minLength": 1,
               "type": "string"
             },
             {
@@ -1700,6 +1871,7 @@
         "texts": {
           "anyOf": [
             {
+              "additionalProperties": false,
               "maxProperties": 16,
               "patternProperties": {
                 "^[a-z][a-z0-9_]{0,31}$": {
@@ -1944,7 +2116,9 @@
           "type": "string"
         },
         "overlay": {
+          "maxLength": 256,
           "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._-]*(?:/[A-Za-z0-9][A-Za-z0-9 ._-]*)*$",
           "title": "Overlay",
           "type": "string"
         },
@@ -2100,6 +2274,7 @@
           "default": null
         },
         "texts": {
+          "additionalProperties": false,
           "maxProperties": 16,
           "patternProperties": {
             "^[a-z][a-z0-9_]{0,31}$": {
@@ -2293,7 +2468,7 @@
           "type": "object"
         },
         "wire_version": {
-          "default": "1.19",
+          "default": "1.23",
           "title": "Wire Version",
           "type": "string"
         }
@@ -2595,6 +2770,7 @@
       "description": "POST /frames/{id}/{version}/layout: where these texts go, for a browser preview.",
       "properties": {
         "texts": {
+          "additionalProperties": false,
           "maxProperties": 16,
           "patternProperties": {
             "^[a-z][a-z0-9_]{0,31}$": {
@@ -2718,13 +2894,17 @@
       "description": "A render's pick from the template's ``lora_options``. ``weight`` defaults to the first allowed.",
       "properties": {
         "name": {
+          "maxLength": 256,
           "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._-]*(?:/[A-Za-z0-9][A-Za-z0-9 ._-]*)*$",
           "title": "Name",
           "type": "string"
         },
         "weight": {
           "anyOf": [
             {
+              "maximum": 4.0,
+              "minimum": -4.0,
               "type": "number"
             },
             {
@@ -2754,7 +2934,9 @@
           "type": "array"
         },
         "name": {
+          "maxLength": 256,
           "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._-]*(?:/[A-Za-z0-9][A-Za-z0-9 ._-]*)*$",
           "title": "Name",
           "type": "string"
         },
@@ -2788,7 +2970,9 @@
       "description": "A LoRA by file name, with its weight and the trigger words the renderer appends.\n\nA bare string in YAML means ``{name: <string>, weight: 1.0}``.",
       "properties": {
         "name": {
+          "maxLength": 256,
           "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._-]*(?:/[A-Za-z0-9][A-Za-z0-9 ._-]*)*$",
           "title": "Name",
           "type": "string"
         },
@@ -2850,6 +3034,9 @@
           "type": "integer"
         },
         "lora": {
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._-]*(?:/[A-Za-z0-9][A-Za-z0-9 ._-]*)*$",
           "title": "Lora",
           "type": "string"
         },
@@ -2885,15 +3072,19 @@
           "minItems": 4,
           "prefixItems": [
             {
+              "minimum": 0,
               "type": "integer"
             },
             {
+              "minimum": 0,
               "type": "integer"
             },
             {
+              "minimum": 1,
               "type": "integer"
             },
             {
+              "minimum": 1,
               "type": "integer"
             }
           ],
@@ -3013,6 +3204,7 @@
           "anyOf": [
             {
               "maxLength": 2048,
+              "pattern": "^https?://",
               "type": "string"
             },
             {
@@ -3056,6 +3248,7 @@
           "anyOf": [
             {
               "maxLength": 2048,
+              "pattern": "^https?://",
               "type": "string"
             },
             {
@@ -3368,7 +3561,7 @@
     },
     "ReadyTeaser": {
       "additionalProperties": false,
-      "description": "One approved teaser, as GET /posts/ready lists it for a poster (argus-herald).\n\n``image_url`` is the draft's image route, relative to argus-mint's base URL; its bytes hash to\n``image_sha256``. ``posted`` is true once a post is recorded; such a teaser stays listed.\n``current`` is false for a draft made from another line, identity or scene than the\nproject's current teaser links name for that number (a newer draft supersedes it).",
+      "description": "One approved teaser, as GET /posts/ready lists it for a poster (argus-herald).\n\n``image_url`` is the draft's image route, relative to argus-mint's base URL; its bytes hash to\n``image_sha256``. ``posted`` is true once a post is recorded; such a teaser stays listed.\n``current`` is always true: a draft made from another line, identity or scene than the\nproject's current teaser links name for that number (a newer draft supersedes it) isn't listed.",
       "properties": {
         "alt": {
           "title": "Alt",
@@ -3560,6 +3753,8 @@
       "description": "Everything a renderer needs, fully determined by template version + values + seed.\n\nA teaser's renders are not of a template: a background's ``template_*`` name its scene, and\nan inpainted figure's name its identity (each file's id, version and hash). ``init_image``\nis set only for an inpainted figure, and ``pose`` only for one painted in a reviewed pose\n(it is left out of the document when unset, so requests from before poses read as they did).",
       "properties": {
         "height": {
+          "exclusiveMinimum": 0,
+          "maximum": 8192,
           "title": "Height",
           "type": "integer"
         },
@@ -3640,6 +3835,8 @@
           "type": "object"
         },
         "width": {
+          "exclusiveMinimum": 0,
+          "maximum": 8192,
           "title": "Width",
           "type": "integer"
         }
@@ -3715,7 +3912,29 @@
     },
     "ReviewRequest": {
       "additionalProperties": false,
-      "description": "POST /drafts/{id}/review.\n\nThe moderator sends ``Authorization: Bearer <token>`` and ``by``; the owner sends the\nsigned challenge (``message`` + ``signature``), and ``by`` is their address.",
+      "description": "POST /drafts/{id}/review.\n\nThe moderator sends ``Authorization: Bearer <token>`` and ``by``; the owner sends the\nsigned challenge (``message`` + ``signature``) \u2014 their address is recovered from the\nsigned message.\n\n``image_sha256`` is the image the reviewer looked at (``draft.image_sha256`` as they were\nshown it). When given, the decision is refused (409) if the card has been redrawn since. An\nowner's challenge already names its image, so only the moderator needs it.",
+      "else": {
+        "properties": {
+          "by": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "by"
+        ]
+      },
+      "if": {
+        "properties": {
+          "role": {
+            "const": "owner"
+          }
+        },
+        "required": [
+          "role"
+        ]
+      },
       "properties": {
         "approve": {
           "title": "Approve",
@@ -3733,6 +3952,19 @@
           ],
           "default": null,
           "title": "By"
+        },
+        "image_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image Sha256"
         },
         "message": {
           "anyOf": [
@@ -3777,6 +4009,22 @@
         "role",
         "approve"
       ],
+      "then": {
+        "properties": {
+          "message": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "signature": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "signature"
+        ]
+      },
       "title": "ReviewRequest",
       "type": "object"
     },
@@ -4058,6 +4306,7 @@
           "$ref": "#/$defs/Ref"
         },
         "texts": {
+          "additionalProperties": false,
           "maxProperties": 16,
           "patternProperties": {
             "^[a-z][a-z0-9_]{0,31}$": {
@@ -4145,6 +4394,30 @@
       "properties": {
         "doc": {
           "additionalProperties": true,
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "status"
+                ]
+              },
+              {
+                "required": [
+                  "approved_by"
+                ]
+              },
+              {
+                "required": [
+                  "approved_at"
+                ]
+              },
+              {
+                "required": [
+                  "guard"
+                ]
+              }
+            ]
+          },
           "title": "Doc",
           "type": "object"
         }
@@ -4354,6 +4627,8 @@
               "type": "number"
             }
           ],
+          "maximum": 1.0,
+          "minimum": 0.0,
           "title": "Opacity"
         },
         "padding": {
@@ -4398,6 +4673,9 @@
         "font": {
           "anyOf": [
             {
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._-]*(?:/[A-Za-z0-9][A-Za-z0-9 ._-]*)*$",
               "type": "string"
             },
             {
@@ -5098,6 +5376,7 @@
           "anyOf": [
             {
               "maxLength": 120,
+              "minLength": 1,
               "type": "string"
             },
             {
@@ -5121,6 +5400,7 @@
         "texts": {
           "anyOf": [
             {
+              "additionalProperties": false,
               "maxProperties": 16,
               "patternProperties": {
                 "^[a-z][a-z0-9_]{0,31}$": {
@@ -5164,6 +5444,9 @@
         "font": {
           "anyOf": [
             {
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._-]*(?:/[A-Za-z0-9][A-Za-z0-9 ._-]*)*$",
               "type": "string"
             },
             {
@@ -5256,6 +5539,8 @@
               "type": "number"
             }
           ],
+          "maximum": 1.0,
+          "minimum": 0.0,
           "title": "Strength"
         }
       },
@@ -5454,5 +5739,5 @@
       "type": "object"
     }
   },
-  "title": "argus-mint wire 1.19"
+  "title": "argus-mint wire 1.23"
 }

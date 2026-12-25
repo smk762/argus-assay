@@ -380,9 +380,9 @@ export const getTracker = (project: string): Promise<ProjectTracker> => getJson(
 const trainingPath = (project: string, identity: string, version: number): string =>
   `${projectPath(project)}/identities/${encodeURIComponent(identity)}/${version}/training`;
 
-/** An identity's training record, each step's status and the one step argus-mint allows next. */
+/** An identity's training record, each step's status and the one step argus-mint allows next (moderator token). */
 export const getTraining = (project: string, identity: string, version: number): Promise<IdentityTrainingView> =>
-  getJson(trainingPath(project, identity, version));
+  getJson(trainingPath(project, identity, version), true);
 
 /** Start one training step (moderator token). The page only ever asks for argus-mint's `next`. */
 export async function startTrainingStep(project: string, identity: string, version: number, step: string): Promise<IdentityTrainingView> {

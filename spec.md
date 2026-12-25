@@ -74,7 +74,7 @@ The standalone review UI for [argus-mint](https://github.com/smk762/argus-mint),
      - approve or reject each pending one;
      - see the backgrounds not rendered, and whether each is final.
      - A running job is asked about again until argus-mint says it is done or failed. The teaser links editor picks a teaser's background from its scene's set.
-   - **LoRA training, on each embodied identity:**
+   - **LoRA training, on each embodied identity** (moderator token; without one the page says so and asks for nothing):
      - each step's status, as argus-mint works it out (mark and word), and its last run's times, sibling ids (curator's scan, forge's run, proof's run) and error;
      - every run's inputs and outputs;
      - the candidates (thumbnails: the first loads at once, the rest lazily), the selection, the captions, the LoRA, proof's evaluation, and what was pinned.

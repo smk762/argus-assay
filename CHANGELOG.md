@@ -5,9 +5,17 @@ bump may break things.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
 ### Added
 
 - A `v*` tag creates the GitHub Release from that version's section of this file.
+
+### Changed
+
+- An identity's training record is loaded with the moderator token, and shown only once one is set. argus-mint is
+  about to require it: the record's captions and errors can describe a real person. If argus-mint refuses the token,
+  the record is taken off the page.
 
 ## [0.4.0] - 2026-12-21
 

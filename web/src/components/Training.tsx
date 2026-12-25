@@ -20,16 +20,16 @@ import { DocLink, Hash, StatusBadge, useLoad } from "./bits";
 import { useMint } from "./MintProvider";
 import { Button, Collapsible, Kv, Notice, Spinner } from "./ui";
 
-/** Why the moderator can't run a step here, or null. */
+/** Why the moderator can't run a step here, or null. (Without a token the panel shows no steps at all.) */
 function useTrainingOff(): string | null {
-  const { health, hasToken } = useMint();
+  const { health } = useMint();
   if (!health) return "Waiting for argus-mint.";
   if (!health.capabilities.identity_training) {
     return staticDemo()
       ? "This demo shows the recorded training record; running a step needs a running argus-mint with curator, lens, forge and proof."
       : "This server can't train identities (it needs darkroom, curator, lens, forge, proof, the shared directories and the moderator token, and must not be read-only).";
   }
-  return hasToken ? null : "Set the moderator token (key icon) to run a training step.";
+  return null;
 }
 
 const PASS = {
@@ -329,16 +329,53 @@ function Record({ projectId, view }: { projectId: string; view: IdentityTraining
   );
 }
 
-/** The panel on an embodied identity's file card. */
+/**
+ * The panel on an embodied identity's file card. The record describes images that can show a real person
+ * (captions, runs' errors), so argus-mint gives it to the moderator only: without a token it isn't asked for.
+ */
 export function TrainingPanel({ projectId, file }: { projectId: string; file: ProjectFile }) {
-  const view = useLoad(() => getTraining(projectId, file.id, file.version), [projectId, file.id, file.version]);
+  const { health, hasToken } = useMint();
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h4 className="text-small font-medium text-text-secondary">LoRA training</h4>
+        <DocLink topic="training-steps">The steps</DocLink>
+      </div>
+      {staticDemo() || hasToken ? (
+        <TrainingView projectId={projectId} file={file} />
+      ) : (
+        <Notice tone="info">
+          Set the moderator token (key icon) to see this identity&apos;s training.
+          {health && !health.capabilities.moderate ? " If this argus-mint has no moderator token configured, training can't be shown here." : null}
+        </Notice>
+      )}
+    </div>
+  );
+}
+
+/** The training view, or argus-mint's refusal of the token (401, 403). A refusal is an answer, not a dropped
+ * request: it replaces the record, where useLoad would keep showing (and polling) what the token once loaded. */
+async function loadTraining(project: string, identity: string, version: number): Promise<{ v: IdentityTrainingView | null; refused: string | null }> {
+  try {
+    return { v: await getTraining(project, identity, version), refused: null };
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 401 || e.status === 403)) return { v: null, refused: e.message };
+    throw e;
+  }
+}
+
+function TrainingView({ projectId, file }: { projectId: string; file: ProjectFile }) {
+  const [tokenEpoch, setTokenEpoch] = useState(0);
+  useEffect(() => onTokenChange(() => setTokenEpoch((n) => n + 1)), []);
+  const view = useLoad(() => loadTraining(projectId, file.id, file.version), [projectId, file.id, file.version, tokenEpoch]);
   const off = useTrainingOff();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The view as it stood when a step was started: until argus-mint's next answer replaces it, its `next` is the
   // step just started, so the button stays off rather than offer to start that step a second time.
-  const [startedOn, setStartedOn] = useState<{ data: IdentityTrainingView | null; error: string | null } | null>(null);
-  const v = view.data;
+  const [startedOn, setStartedOn] = useState<{ data: typeof view.data; error: string | null } | null>(null);
+  const v = view.data?.v ?? null;
+  const problem = view.error ?? view.data?.refused ?? null;
   const waiting = startedOn !== null && startedOn.data === view.data && startedOn.error === view.error;
   const live = Boolean(v && Object.values(v.steps).some((s) => s === "queued" || s === "running"));
   const { reload } = view;
@@ -349,13 +386,9 @@ export function TrainingPanel({ projectId, file }: { projectId: string; file: Pr
   }, [live, reload]);
   const lastRun = (step: string): StepRun | undefined => v?.record?.runs?.findLast((r) => r.step === step);
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h4 className="text-small font-medium text-text-secondary">LoRA training</h4>
-        <DocLink topic="training-steps">The steps</DocLink>
-      </div>
-      {view.error ? <Notice tone="error">{view.error}</Notice> : null}
-      {!v && !view.error ? <Spinner /> : null}
+    <>
+      {problem ? <Notice tone="error">{problem}</Notice> : null}
+      {!v && !problem ? <Spinner /> : null}
       {v ? (
         <>
           <div tabIndex={0} role="region" aria-labelledby={`training-${file.id}-${file.version}`} className="overflow-x-auto">
@@ -435,6 +468,6 @@ export function TrainingPanel({ projectId, file }: { projectId: string; file: Pr
           <Record projectId={projectId} view={v} />
         </>
       ) : null}
-    </div>
+    </>
   );
 }

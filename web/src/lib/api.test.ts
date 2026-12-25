@@ -9,6 +9,7 @@ import {
   fetchTrainingCandidate,
   getProject,
   getProjects,
+  getTraining,
   makeTeaserDraft,
   moderatorReview,
   readError,
@@ -275,6 +276,19 @@ describe("frameFont", () => {
       expect(() => frameFont("card-green", 1, font), font).toThrow(/outside its fonts/);
     expect(frameFont("card-green", 1, "fonts/A B.ttf")).toMatch(/\/frames\/card-green\/1\/fonts\/fonts\/A%20B\.ttf$/);
     expect(frameFont("card-green", 1, "..A.ttf")).toMatch(/\/fonts\/\.\.A\.ttf$/);
+  });
+});
+
+describe("the training record", () => {
+  it("is asked for with the moderator token in Authorization, never in the URL", async () => {
+    vi.stubGlobal("sessionStorage", { getItem: () => "rec-secret-tok", setItem: () => {}, removeItem: () => {} });
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ record: null }), { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+    await getTraining("example-teasers", "keeper", 1);
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toMatch(/\/projects\/example-teasers\/identities\/keeper\/1\/training$/);
+    expect(url).not.toContain("rec-secret-tok");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer rec-secret-tok");
   });
 });
 

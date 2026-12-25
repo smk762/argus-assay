@@ -40,6 +40,7 @@ const withCandidates = (candidates: Candidate[]): IdentityTrainingView =>
 
 const state = vi.hoisted(() => ({
   loads: [] as ((v: unknown) => void)[],
+  moderate: true,
   starts: 0,
   hasToken: true,
   staticMode: false,
@@ -51,7 +52,7 @@ vi.mock("@/lib/demo", async (original) => ({
   staticDemo: () => state.staticMode,
 }));
 vi.mock("@/components/MintProvider", () => ({
-  useMint: () => ({ health: { capabilities: { identity_training: true } }, hasToken: state.hasToken }),
+  useMint: () => ({ health: { capabilities: { identity_training: true, moderate: state.moderate } }, hasToken: state.hasToken }),
 }));
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
@@ -71,6 +72,7 @@ afterEach(() => {
   state.loads = [];
   state.starts = 0;
   state.hasToken = true;
+  state.moderate = true;
   state.staticMode = false;
   state.fetchCandidate.mockReset();
   setToken("");
@@ -98,31 +100,85 @@ describe("running a training step", () => {
   });
 });
 
+describe("argus-mint's answer about the token", () => {
+  const file = { id: "keeper", version: 1, kind: "identity" } as ProjectFile;
+  const reject = (e: Error) => state.loads.shift()!(Promise.reject(e));
+
+  it("takes the record away and stops polling once the token is refused, but keeps both through a dropped poll", async () => {
+    vi.useFakeTimers();
+    try {
+      for (const status of [401, 403]) {
+        const { TrainingPanel } = await import("./Training");
+        const el = document.createElement("div");
+        const root = createRoot(el);
+        await act(async () => root.render(<TrainingPanel projectId="example-teasers" file={file} />));
+        await act(async () => state.loads.shift()!(after));
+        expect(el.querySelector("table")).not.toBeNull();
+
+        await act(async () => vi.advanceTimersByTime(5000));
+        await act(async () => reject(new Error("network down")));
+        expect(el.textContent).toContain("network down");
+        expect(el.querySelector("table"), "a dropped poll keeps the record").not.toBeNull();
+
+        await act(async () => vi.advanceTimersByTime(5000));
+        await act(async () => reject(new ApiError("a valid moderator token is required", status)));
+        expect(el.textContent).toContain("a valid moderator token is required");
+        expect(el.querySelector("table"), "a refusal takes it away").toBeNull();
+        await act(async () => vi.advanceTimersByTime(20000));
+        expect(state.loads, "no more polls").toHaveLength(0);
+        act(() => root.unmount());
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says a token may not help only where argus-mint takes no moderator writes", async () => {
+    const { TrainingPanel } = await import("./Training");
+    state.hasToken = false;
+    for (const moderate of [true, false]) {
+      state.moderate = moderate;
+      const el = document.createElement("div");
+      const root = createRoot(el);
+      await act(async () => root.render(<TrainingPanel projectId="example-teasers" file={file} />));
+      expect(el.textContent!.includes("no moderator token configured")).toBe(!moderate);
+      act(() => root.unmount());
+    }
+  });
+});
+
 describe("training candidate thumbnails", () => {
   const file = { id: "keeper", version: 1, kind: "identity" } as ProjectFile;
 
-  it("shows the no-token state instead of broken images, then loads candidates once a token is set", async () => {
+  it("asks for no record without a token, then loads the record and its candidates once one is set", async () => {
     state.hasToken = false;
     state.fetchCandidate.mockImplementation(async (_p, _id, _v, n) => `blob:cand-${n}`);
     const { TrainingPanel } = await import("./Training");
     const el = document.createElement("div");
     const root = createRoot(el);
     await act(async () => root.render(<TrainingPanel projectId="example-teasers" file={file} />));
-    await act(async () => state.loads.shift()!(withCandidates([makeCandidate(1), makeCandidate(2)])));
     await settle();
 
-    expect(el.textContent).toMatch(/set the moderator token to see candidates/i);
-    expect(el.querySelectorAll("img")).toHaveLength(0);
-    expect(state.fetchCandidate).not.toHaveBeenCalled();
+    expect(el.textContent).toMatch(/set the moderator token \(key icon\) to see this identity's training/i);
+    expect(state.loads, "no record asked for").toHaveLength(0);
 
     state.hasToken = true;
     await act(async () => {
       setToken("mod-tok");
       root.render(<TrainingPanel projectId="example-teasers" file={file} />);
     });
+    await act(async () => state.loads.shift()!(withCandidates([makeCandidate(1), makeCandidate(2)])));
     await settle();
-
     expect([...el.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["blob:cand-1", "blob:cand-2"]);
+
+    // The token is cleared: the record goes with it.
+    state.hasToken = false;
+    await act(async () => {
+      setToken("");
+      root.render(<TrainingPanel projectId="example-teasers" file={file} />);
+    });
+    await settle();
+    expect(el.querySelectorAll("img, table")).toHaveLength(0);
     act(() => root.unmount());
   });
 
@@ -147,6 +203,8 @@ describe("training candidate thumbnails", () => {
 
       state.fetchCandidate.mockImplementation(async (_p, _id, _v, n) => `blob:fresh-${n}`);
       await act(async () => setToken("new-good-tok"));
+      expect(el.querySelector("table"), "the old token's record").toBeNull();
+      await act(async () => state.loads.shift()!(withCandidates([makeCandidate(1), makeCandidate(2)])));
       await settle();
 
       expect([...el.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["blob:fresh-1", "blob:fresh-2"]);

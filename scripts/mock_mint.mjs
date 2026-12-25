@@ -150,7 +150,11 @@ function summary(d) {
   };
 }
 
-function review(d, role, approve, by, note) {
+const STALE_IMAGE = "the card was redrawn since that image was shown: look at the new one and decide again";
+
+function review(d, role, approve, by, note, imageSha256) {
+  if (d.status === "published") return "this draft is already published";
+  if (imageSha256 != null && imageSha256 !== d.draft.image_sha256) return STALE_IMAGE;
   // Only reviews of the current image count, as in argus-mint.
   if (d.status !== "pending" || !d.awaiting.includes(role)) return `the ${role} can't review this draft now`;
   d.draft.reviews = [...(d.draft.reviews ?? []), { role, decision: approve ? "approved" : "rejected", by, at: now(), image_sha256: d.draft.image_sha256, note }];
@@ -268,7 +272,9 @@ createServer(async (req, res) => {
     if (p[0] === "drafts" && p[2] === "review") {
       const d = drafts.get(p[1]);
       if (!d) return fail(res, 404, "no draft");
-      const problem = review(d, b.role, b.approve, b.role === "owner" ? d.draft.to : b.by, b.note ?? "");
+      if (b.image_sha256 !== undefined && b.image_sha256 !== null && (typeof b.image_sha256 !== "string" || !/^[0-9a-f]{64}$/.test(b.image_sha256)))
+        return fail(res, 422, "image_sha256 must be 64 lowercase hex digits");
+      const problem = review(d, b.role, b.approve, b.role === "owner" ? d.draft.to : b.by, b.note ?? "", b.image_sha256);
       return problem ? fail(res, 409, problem) : send(res, 200, d);
     }
     if (fr?.what === "layout" && !fr.rest) {

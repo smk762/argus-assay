@@ -166,7 +166,25 @@ describe("the in-browser argus-mint and the mock answer alike", { timeout: 20_00
     const m = demo();
     const pending = ((await fromMock("GET", "/drafts?status=pending")).body as DraftList).items.find((d) => d.awaiting.includes("moderator"));
     expect(pending, "the fixture has a draft awaiting the moderator").toBeTruthy();
-    const after = (await same(m, "POST", `/drafts/${pending!.id}/review`, { role: "moderator", approve: true, by: "parity", note: "" })) as {
+    // Wire 1.23: a review naming a stale image_sha256 is refused (409) with argus-mint's message, and leaves the draft untouched.
+    const stale = "0".repeat(64);
+    const [mockStale, demoStale] = [
+      await fromMock("POST", `/drafts/${pending!.id}/review`, { role: "moderator", approve: true, by: "parity", note: "", image_sha256: stale }),
+      fromDemo(m, "POST", `/drafts/${pending!.id}/review`, { role: "moderator", approve: true, by: "parity", note: "", image_sha256: stale }),
+    ];
+    expect(mockStale.status).toBe(409);
+    expect(demoStale).toEqual(mockStale);
+    expect((mockStale.body as { detail: string }).detail).toMatch(/the card was redrawn since that image was shown/);
+    await refused(m, `/drafts/${pending!.id}/review`, { role: "moderator", approve: true, by: "parity", note: "", image_sha256: "not-a-sha" });
+    await same(m, "GET", `/drafts/${pending!.id}`);
+
+    const after = (await same(m, "POST", `/drafts/${pending!.id}/review`, {
+      role: "moderator",
+      approve: true,
+      by: "parity",
+      note: "",
+      image_sha256: pending!.image_sha256,
+    })) as {
       status: string;
       awaiting: string[];
     };
@@ -175,6 +193,17 @@ describe("the in-browser argus-mint and the mock answer alike", { timeout: 20_00
     await refused(m, `/drafts/${pending!.id}/review`, { role: "moderator", approve: true, by: "parity", note: "" });
     await refused(m, "/drafts/nope/review", { role: "moderator", approve: true, by: "parity", note: "" });
 
+    // After an owner edit redraws the card (giving it a new image_sha256), a review carrying the old hash is 409.
+    const oldSha = pending!.image_sha256;
+    await fromMock("POST", `/drafts/${pending!.id}/edit`, { name: "Redrawn Card", message: "m", signature: "0xdemo" });
+    fromDemo(m, "POST", `/drafts/${pending!.id}/edit`, { name: "Redrawn Card", message: "m", signature: "0xdemo" });
+    const [mockAfterEdit, demoAfterEdit] = [
+      await fromMock("POST", `/drafts/${pending!.id}/review`, { role: "moderator", approve: true, by: "parity", note: "", image_sha256: oldSha }),
+      fromDemo(m, "POST", `/drafts/${pending!.id}/review`, { role: "moderator", approve: true, by: "parity", note: "", image_sha256: oldSha }),
+    ];
+    expect(mockAfterEdit.status).toBe(409);
+    expect(demoAfterEdit).toEqual(mockAfterEdit);
+
     // A decision that is neither approve nor retire is refused, and leaves the draft template a draft.
     for (const decision of [undefined, "reject"]) await refused(m, "/templates/demo-portrait/2/review", { decision, by: "parity" });
     await same(m, "GET", "/templates");
@@ -182,7 +211,8 @@ describe("the in-browser argus-mint and the mock answer alike", { timeout: 20_00
     await same(m, "POST", "/templates/demo-portrait/2/review", { decision: "approve", by: "parity" });
     await same(m, "POST", "/frames/card-green/1/review", { decision: "retire", by: "parity" });
     await refused(m, "/templates/nope/1/review", { decision: "approve", by: "parity" });
-    for (const path of ["/templates", "/frames", "/drafts"]) await same(m, "GET", path);
+    // After the edit, mock and DemoMint generated their own random image_sha256, so check the catalogue lists.
+    for (const path of ["/templates", "/frames"]) await same(m, "GET", path);
   });
 });
 

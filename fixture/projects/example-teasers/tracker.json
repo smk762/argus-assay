@@ -14,10 +14,10 @@
       "background": "lamp-room-v1-01",
       "drafts": [
         {
-          "id": "ea0ec7a3f57f7f89",
+          "id": "9e657094e3282778",
           "status": "published",
           "awaiting": [],
-          "created_at": "2026-12-09T07:35:47.027757Z",
+          "created_at": "2026-12-25T05:56:19.979675Z",
           "links_version": 2,
           "background": "lamp-room-v1-01",
           "current": true
@@ -36,12 +36,12 @@
       "background": "shoreline-v1-01",
       "drafts": [
         {
-          "id": "b94616eb93372d0d",
+          "id": "906ee3b017f44592",
           "status": "pending",
           "awaiting": [
             "owner"
           ],
-          "created_at": "2026-12-09T07:35:49.892141Z",
+          "created_at": "2026-12-25T05:56:20.887780Z",
           "links_version": 2,
           "background": "shoreline-v1-01",
           "current": true

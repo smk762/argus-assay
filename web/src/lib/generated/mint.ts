@@ -1,5 +1,29 @@
-// Generated from smk762/argus-mint@0ea42b2a2712b271c35a747afb3ed624c285d2a3 schema/mint-wire.schema.json.
+// Generated from smk762/argus-mint@0845c2cd29029a675a222b7073637c17a23dad45 schema/mint-wire.schema.json.
 // Do not edit: change schema/pins.json and run `npm run wire:pull`.
+
+/**
+ * Existing art to preview a frame on: a draft's render, or a sample's.
+ */
+export type ArtSource = ArtSource1 & ArtSource2;
+export type ArtSource1 =
+  | {
+      draft: string;
+      n?: null;
+      sample?: null;
+    }
+  | {
+      draft?: null;
+      n: number;
+      sample: string;
+    };
+/**
+ * Everything needed to publish a card, except the pins and the signature.
+ *
+ * ``kind`` is ``card`` (a game card: ``asset_id``, ``consumer``, maybe a bio) or ``teaser``
+ * (an image and quote from a teaser project: ``teaser`` records what made it, and it has no
+ * asset id, consumer or bio). Both are reviewed the same way; ``to`` is the owner who signs.
+ */
+export type CardDraft = CardDraft1;
 
 export interface MintWire {
   ArtSource?: ArtSource;
@@ -106,10 +130,7 @@ export interface MintWire {
   TrainingRecord?: TrainingRecord;
   Vignette?: Vignette;
 }
-/**
- * Existing art to preview a frame on: a draft's render, or a sample's.
- */
-export interface ArtSource {
+export interface ArtSource2 {
   draft?: string | null;
   n?: number | null;
   sample?: string | null;
@@ -432,14 +453,7 @@ export interface Caption {
   file: string;
   text: string;
 }
-/**
- * Everything needed to publish a card, except the pins and the signature.
- *
- * ``kind`` is ``card`` (a game card: ``asset_id``, ``consumer``, maybe a bio) or ``teaser``
- * (an image and quote from a teaser project: ``teaser`` records what made it, and it has no
- * asset id, consumer or bio). Both are reviewed the same way; ``to`` is the owner who signs.
- */
-export interface CardDraft {
+export interface CardDraft1 {
   art_sha256: string;
   asset_id?: string | null;
   attempts: {
@@ -621,7 +635,9 @@ export interface ChromaticAberration {
  * POST /drafts. The template, frame and bio are named by id and version, never by path.
  *
  * Either render (``variables``, ``seed``, optionally ``model``), or take a pre-rendered
- * ``library`` entry, whose variables, seed and checkpoint then apply.
+ * ``library`` entry. When ``library`` is set, that entry's variables, seed and checkpoint
+ * apply: ``variables`` and ``model`` may be left out or must match the entry, ``seed`` is
+ * ignored, and ``loras`` must be empty.
  */
 export interface CreateDraft {
   asset?: string | null;
@@ -1231,8 +1247,8 @@ export interface PublishRequest {
  *
  * ``image_url`` is the draft's image route, relative to argus-mint's base URL; its bytes hash to
  * ``image_sha256``. ``posted`` is true once a post is recorded; such a teaser stays listed.
- * ``current`` is false for a draft made from another line, identity or scene than the
- * project's current teaser links name for that number (a newer draft supersedes it).
+ * ``current`` is always true: a draft made from another line, identity or scene than the
+ * project's current teaser links name for that number (a newer draft supersedes it) isn't listed.
  */
 export interface ReadyTeaser {
   alt: string;
@@ -1263,11 +1279,17 @@ export interface ReadyTeasers {
  * POST /drafts/{id}/review.
  *
  * The moderator sends ``Authorization: Bearer <token>`` and ``by``; the owner sends the
- * signed challenge (``message`` + ``signature``), and ``by`` is their address.
+ * signed challenge (``message`` + ``signature``) — their address is recovered from the
+ * signed message.
+ *
+ * ``image_sha256`` is the image the reviewer looked at (``draft.image_sha256`` as they were
+ * shown it). When given, the decision is refused (409) if the card has been redrawn since. An
+ * owner's challenge already names its image, so only the moderator needs it.
  */
 export interface ReviewRequest {
   approve: boolean;
   by?: string | null;
+  image_sha256?: string | null;
   message?: string | null;
   note?: string;
   role: "moderator" | "owner";

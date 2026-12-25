@@ -357,6 +357,11 @@ export class DemoMint {
   }
 
   private review(d: DraftDetail, b: Record<string, unknown>): DemoResponse {
+    if (b.image_sha256 !== undefined && b.image_sha256 !== null && (typeof b.image_sha256 !== "string" || !/^[0-9a-f]{64}$/.test(b.image_sha256)))
+      return fail(422, "image_sha256 must be 64 lowercase hex digits");
+    if (d.status === "published") return fail(409, "this draft is already published");
+    if (b.image_sha256 != null && b.image_sha256 !== d.draft.image_sha256)
+      return fail(409, "the card was redrawn since that image was shown: look at the new one and decide again");
     const role = String(b.role);
     if (d.status !== "pending" || !d.awaiting.includes(role)) return fail(409, `the ${role} can't review this draft now`);
     const approve = Boolean(b.approve);

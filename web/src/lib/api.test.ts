@@ -20,8 +20,11 @@ import {
 } from "./api";
 import type { Health } from "./types";
 
-const health = (caps: Partial<Health["capabilities"]>) =>
-  ({ capabilities: { create_drafts: false, moderate: false, owner_review: false, publish: false, write_bios: false, ...caps } }) as Health;
+const health = (caps: Partial<Health["capabilities"]>, wire_version?: string) =>
+  ({
+    ...(wire_version !== undefined ? { wire_version } : {}),
+    capabilities: { create_drafts: false, moderate: false, owner_review: false, publish: false, write_bios: false, ...caps },
+  }) as Health;
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -54,6 +57,45 @@ describe("writes are gated on /health before they reach the wire", () => {
     expect(url).toMatch(/\/frames\/card-green\/1\/review$/);
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
     expect(JSON.parse(init.body as string)).toEqual({ decision: "approve", by: "me" });
+  });
+});
+
+describe("moderatorReview binds to the shown image on wire 1.23+", () => {
+  const sha = "a".repeat(64);
+  it("sends image_sha256 when /health reports wire 1.23 or newer", async () => {
+    for (const wire of ["1.23", "1.24", "2.0"]) {
+      const fetch = vi.fn(async () => new Response(JSON.stringify({ status: "pending" }), { status: 200 }));
+      vi.stubGlobal("fetch", fetch);
+      vi.stubGlobal("sessionStorage", { getItem: () => "tok", setItem: () => {}, removeItem: () => {} });
+      resetHealthMemo(health({ moderate: true }, wire));
+      await moderatorReview("d1", true, "mod", "looks good", sha);
+      const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+      expect(url).toMatch(/\/drafts\/d1\/review$/);
+      expect(JSON.parse(init.body as string), wire).toEqual({
+        role: "moderator",
+        approve: true,
+        by: "mod",
+        note: "looks good",
+        image_sha256: sha,
+      });
+    }
+  });
+
+  it("leaves image_sha256 out on older mints so unknown-field 422s cannot break moderator reviews", async () => {
+    for (const wire of ["1.22", "1.19", "1.9", undefined]) {
+      const fetch = vi.fn(async () => new Response(JSON.stringify({ status: "pending" }), { status: 200 }));
+      vi.stubGlobal("fetch", fetch);
+      vi.stubGlobal("sessionStorage", { getItem: () => "tok", setItem: () => {}, removeItem: () => {} });
+      resetHealthMemo(health({ moderate: true }, wire));
+      await moderatorReview("d1", false, "mod", "wrong pose", sha);
+      const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+      expect(JSON.parse(init.body as string), String(wire)).toEqual({
+        role: "moderator",
+        approve: false,
+        by: "mod",
+        note: "wrong pose",
+      });
+    }
   });
 });
 

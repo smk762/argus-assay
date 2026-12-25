@@ -1,7 +1,9 @@
 {
-  "id": "d62f0998653e8ef0",
-  "status": "approved",
-  "awaiting": [],
+  "id": "bbc3a5d5d390e8ca",
+  "status": "rejected",
+  "awaiting": [
+    "owner"
+  ],
   "draft": {
     "format": 1,
     "kind": "card",
@@ -21,23 +23,23 @@
       },
       "width": 1152,
       "height": 896,
-      "prompt": "waist-up portrait of one female wizard in long flowing robes, alone in the picture, centered and facing the viewer, clothing and colour scheme azure blue, casting a spell, background: temple, painted fantasy illustration, full bleed, detailed",
+      "prompt": "waist-up portrait of one female priest of an invented order of lantern-bearers, holding a glowing brass lantern, alone in the picture, centered and facing the viewer, clothing and colour scheme gold, praying, background: temple, painted fantasy illustration, full bleed, detailed",
       "negative": "text, letters, words, caption, title, label, logo, watermark, signature, border, frame, card frame, trading card, playing card, game ui, icons, badges, numbers, two people, second person, multiple people, crowd, companion, robot beside, empty scene, landscape, gore, cross, crucifix, mitre, rosary, halo, church, religious symbol, nudity",
       "variables": {
         "background": "temple",
-        "colour": "azure blue",
+        "colour": "gold",
         "gender": "female",
-        "pose": "casting a spell",
-        "role": "wizard in long flowing robes"
+        "pose": "praying",
+        "role": "priest of an invented order of lantern-bearers, holding a glowing brass lantern"
       },
-      "seed": 8473,
+      "seed": 8464,
       "init_image": null
     },
     "attempts": [
       {
-        "seed": 8473,
+        "seed": 8464,
         "outcome": "ok",
-        "ref": "4919e4c4f85c4c0ebeaf6302d02caa5e",
+        "ref": "fb429803fd5b4500be4c19aa0211d2f4",
         "detail": "",
         "workflow": {
           "name": "sdxl",
@@ -46,10 +48,10 @@
       }
     ],
     "renderer": "darkroom",
-    "asset_id": "0x89964876bb9e20b0262233b1c023a63554302b2f1653191a12c0e63e3fdc0608",
+    "asset_id": "0xc69006856306bbeaba31ac4a8f62e322285735071ccf46f6c466a81e32bffeae",
     "to": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
-    "name": "Azure Stormcaller",
-    "description": "Azure robes billow like temple's twilight. Azure Stormcaller weaves spells, her fingers tracing glyphs in air. She hums in azure hue, ink from quill bleeding into magic.",
+    "name": "Lantern Keeper",
+    "description": "Golden spires gleam, Lantern Keeper prays, lantern held high. Incense swirls, her gold-trimmed robes shimmer. Between verses, she polishes the lantern's brass with a stolen sunbeam.",
     "external_url": null,
     "consumer": "argus-mint",
     "teaser": null,
@@ -65,46 +67,38 @@
         "hash": "0xfee903b50f7131012c3fef6bb3c89daff4fc67e9ad3a1584fe44693f0774e861",
         "model": "mistral-nemo:12b-instruct-2407-q4_K_M"
       },
-      "text": "Azure robes billow like temple's twilight. Azure Stormcaller weaves spells, her fingers tracing glyphs in air. She hums in azure hue, ink from quill bleeding into magic.",
+      "text": "Golden spires gleam, Lantern Keeper prays, lantern held high. Incense swirls, her gold-trimmed robes shimmer. Between verses, she polishes the lantern's brass with a stolen sunbeam.",
       "attempts": [
         {
           "outcome": "ok",
           "detail": "",
-          "text": "Azure robes billow like temple's twilight. {name} weaves spells, her fingers tracing glyphs in air. She hums in azure hue, ink from quill bleeding into magic."
+          "text": "Golden spires gleam, {name} prays, lantern held high. Incense swirls, her gold-trimmed robes shimmer. Between verses, she polishes the lantern's brass with a stolen sunbeam."
         }
       ],
       "edited": false
     },
     "texts": {
-      "class": "Wizard · Azure",
-      "stats": "No. 3"
+      "class": "Priest · Gold",
+      "stats": "No. 4"
     },
     "style": null,
     "library": null,
     "made_with": {
-      "argus-mint": "0.3.2.dev102+g0ea42b2a2"
+      "argus-mint": "0.5.1.dev15+g0845c2cd2"
     },
     "edits": [],
     "auto_check": null,
-    "art_sha256": "ae7b08b359eb3bf591d9df5a59b44182869739b2d550ce0202cc88ac0e8d153f",
-    "image_sha256": "5f7f2ad0515491106b105242132dcd4db9d96be192ce52725a86d67c618464ef",
-    "created_at": "2026-12-09T07:34:34.818787Z",
+    "art_sha256": "2ed9f4a44c2903774e5db70498cfd3d0e6a3b272cea1f3c636c1278388697ab6",
+    "image_sha256": "b712cbbab7f0f622bf1f6ab22d7293898822f4d3cce17875a0e760541b56483c",
+    "created_at": "2026-12-25T05:56:03.822382Z",
     "reviews": [
       {
         "role": "moderator",
-        "decision": "approved",
+        "decision": "rejected",
         "by": "moderator-1",
-        "at": "2026-12-09T07:34:34.825675Z",
-        "image_sha256": "5f7f2ad0515491106b105242132dcd4db9d96be192ce52725a86d67c618464ef",
-        "note": ""
-      },
-      {
-        "role": "owner",
-        "decision": "approved",
-        "by": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
-        "at": "2026-12-09T07:34:34.851599Z",
-        "image_sha256": "5f7f2ad0515491106b105242132dcd4db9d96be192ce52725a86d67c618464ef",
-        "note": ""
+        "at": "2026-12-25T05:56:03.837632Z",
+        "image_sha256": "b712cbbab7f0f622bf1f6ab22d7293898822f4d3cce17875a0e760541b56483c",
+        "note": "A lantern sits on her head, above the one she holds."
       }
     ]
   },

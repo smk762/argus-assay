@@ -1,5 +1,5 @@
 {
-  "id": "2961d6475a6ac74d",
+  "id": "6301232ab765a8ab",
   "status": "published",
   "awaiting": [],
   "draft": {
@@ -21,37 +21,25 @@
       },
       "width": 1152,
       "height": 896,
-      "prompt": "waist-up portrait of one (non-binary:1.4) (ageless:1.3) compact clockwork automaton, a brass robot with a round glass face and riveted limbs, no human skin, the only subject in the picture, centered and facing the viewer, clothing and colour scheme copper, pouring tea, background: kitchen, painted fantasy and science-fiction illustration, full bleed, detailed",
+      "prompt": "waist-up portrait of one (female:1.4) (elderly with white hair and a wrinkled face:1.3) heavyset alchemist, the only subject in the picture, centered and facing the viewer, clothing and colour scheme copper, brewing a potion, background: alchemy lab, painted fantasy and science-fiction illustration, full bleed, detailed",
       "negative": "text, letters, words, caption, title, label, logo, watermark, signature, border, frame, card frame, trading card, playing card, game ui, icons, badges, numbers, two people, second person, multiple people, crowd, companion, child, teenager, empty scene, landscape, gore, blood, weapon pointed at viewer, cross, crucifix, halo, religious symbol, nudity",
       "variables": {
-        "age": "ageless",
-        "background": "kitchen",
-        "build": "compact",
+        "age": "elderly with white hair and a wrinkled face",
+        "background": "alchemy lab",
+        "build": "heavyset",
         "colour": "copper",
-        "gender": "non-binary",
-        "pose": "pouring tea",
-        "role": "clockwork automaton, a brass robot with a round glass face and riveted limbs, no human skin"
+        "gender": "female",
+        "pose": "brewing a potion",
+        "role": "alchemist"
       },
-      "seed": 2665159690,
+      "seed": 8574,
       "init_image": null
     },
     "attempts": [
       {
-        "seed": 8502,
-        "outcome": "safety_rejected",
-        "ref": "f14e59586dc84048841084f55eae48e2",
-        "detail": "omitted: sfw-exposed"
-      },
-      {
-        "seed": 3943511226,
-        "outcome": "safety_rejected",
-        "ref": "18b4cc441cb44d0c9d3feb36a7816dca",
-        "detail": "omitted: sfw-exposed"
-      },
-      {
-        "seed": 2665159690,
+        "seed": 8574,
         "outcome": "ok",
-        "ref": "21be5076d9ee4f8299146c957a690730",
+        "ref": "54feb2b1c90947249d7ba14d8ba1bfd7",
         "detail": "",
         "workflow": {
           "name": "sdxl",
@@ -60,10 +48,10 @@
       }
     ],
     "renderer": "darkroom",
-    "asset_id": "0x9cfcde654e53566f4752476d2413b1d5d976ded44189440f1d3a00af476ac530",
+    "asset_id": "0x20266aba100befaf308ff827acc91d3b4b436ace9bba7ffb36f9c750d11816ed",
     "to": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
-    "name": "Brass Butler",
-    "description": "Copper cogs spin, Brass Butler pours. Steam hisses from their fingertips, mimicking the kettle's song. Sugar cubes clink like tiny cogs in their hands. Every pour, they click and whirr, counting the drops.",
+    "name": "Copper Alchemist",
+    "description": "Copper vials clink, Copper Alchemist mixes. Her gloves match her lab's brass. Every concoction, she whistles. A tune only chemicals understand. She adds a dash of dragon's breath, just because she can.",
     "external_url": null,
     "consumer": "argus-mint",
     "teaser": null,
@@ -79,45 +67,45 @@
         "hash": "0xfee903b50f7131012c3fef6bb3c89daff4fc67e9ad3a1584fe44693f0774e861",
         "model": "mistral-nemo:12b-instruct-2407-q4_K_M"
       },
-      "text": "Copper cogs spin, Brass Butler pours. Steam hisses from their fingertips, mimicking the kettle's song. Sugar cubes clink like tiny cogs in their hands. Every pour, they click and whirr, counting the drops.",
+      "text": "Copper vials clink, Copper Alchemist mixes. Her gloves match her lab's brass. Every concoction, she whistles. A tune only chemicals understand. She adds a dash of dragon's breath, just because she can.",
       "attempts": [
         {
           "outcome": "ok",
           "detail": "",
-          "text": "Copper cogs spin, {name} pours. Steam hisses from their fingertips, mimicking the kettle's song. Sugar cubes clink like tiny cogs in their hands. Every pour, they click and whirr, counting the drops."
+          "text": "Copper vials clink, {name} mixes. Her gloves match her lab's brass. Every concoction, she whistles. A tune only chemicals understand. She adds a dash of dragon's breath, just because she can."
         }
       ],
       "edited": false
     },
     "texts": {
-      "class": "Automaton · Copper",
-      "stats": "No. 7"
+      "class": "Alchemist · Copper",
+      "stats": "No. 14"
     },
     "style": null,
     "library": null,
     "made_with": {
-      "argus-mint": "0.3.2.dev102+g0ea42b2a2"
+      "argus-mint": "0.5.1.dev15+g0845c2cd2"
     },
     "edits": [],
     "auto_check": null,
-    "art_sha256": "f4470aed5c51dcefe604923ee672cba66c9c29014d4a539378dcafd52bb4d0e1",
-    "image_sha256": "da21d901e718511a8cca38dffdb37c7cd1c36705da2ae9c42770b4f047e6498a",
-    "created_at": "2026-12-09T07:34:43.806385Z",
+    "art_sha256": "f6d8caa8f95cef9677d83cdc1eb6212f00a19308ea21472f5c7060e88496d485",
+    "image_sha256": "aee1931f489bc6147903734cbfe30ce4a7d6b8fc0dc69374e2c07692f239203e",
+    "created_at": "2026-12-25T05:56:08.515548Z",
     "reviews": [
       {
         "role": "moderator",
         "decision": "approved",
         "by": "moderator-1",
-        "at": "2026-12-09T07:34:43.812486Z",
-        "image_sha256": "da21d901e718511a8cca38dffdb37c7cd1c36705da2ae9c42770b4f047e6498a",
+        "at": "2026-12-25T05:56:08.522436Z",
+        "image_sha256": "aee1931f489bc6147903734cbfe30ce4a7d6b8fc0dc69374e2c07692f239203e",
         "note": ""
       },
       {
         "role": "owner",
         "decision": "approved",
         "by": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
-        "at": "2026-12-09T07:34:43.830119Z",
-        "image_sha256": "da21d901e718511a8cca38dffdb37c7cd1c36705da2ae9c42770b4f047e6498a",
+        "at": "2026-12-25T05:56:08.541810Z",
+        "image_sha256": "aee1931f489bc6147903734cbfe30ce4a7d6b8fc0dc69374e2c07692f239203e",
         "note": ""
       }
     ]
@@ -126,25 +114,13 @@
     "signer": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
     "render": {
       "renderer": "darkroom",
-      "prompt": "waist-up portrait of one (non-binary:1.4) (ageless:1.3) compact clockwork automaton, a brass robot with a round glass face and riveted limbs, no human skin, the only subject in the picture, centered and facing the viewer, clothing and colour scheme copper, pouring tea, background: kitchen, painted fantasy and science-fiction illustration, full bleed, detailed",
-      "seed": 2665159690,
+      "prompt": "waist-up portrait of one (female:1.4) (elderly with white hair and a wrinkled face:1.3) heavyset alchemist, the only subject in the picture, centered and facing the viewer, clothing and colour scheme copper, brewing a potion, background: alchemy lab, painted fantasy and science-fiction illustration, full bleed, detailed",
+      "seed": 8574,
       "attempts": [
         {
-          "seed": 8502,
-          "outcome": "safety_rejected",
-          "ref": "f14e59586dc84048841084f55eae48e2",
-          "detail": "omitted: sfw-exposed"
-        },
-        {
-          "seed": 3943511226,
-          "outcome": "safety_rejected",
-          "ref": "18b4cc441cb44d0c9d3feb36a7816dca",
-          "detail": "omitted: sfw-exposed"
-        },
-        {
-          "seed": 2665159690,
+          "seed": 8574,
           "outcome": "ok",
-          "ref": "21be5076d9ee4f8299146c957a690730",
+          "ref": "54feb2b1c90947249d7ba14d8ba1bfd7",
           "detail": "",
           "workflow": {
             "name": "sdxl",
@@ -152,46 +128,46 @@
           }
         }
       ],
-      "art_cid": "bafkreihui4fo2xcr3tx6mbesh3thfs5gnsocsaknjjjzg6g4v7ksxngq4e",
-      "image_cid": "bafkreig2ehmqdzyykenizsry3763g7d42hbwobo2flu4ij3qwtyepzsjri"
+      "art_cid": "bafkreihw3dfkr6k456lhpwb43qplmijpacqzgchkefds6xdqmduijfwuqu",
+      "image_cid": "bafkreifo4gjr6se3yykhsa3tjs76gdheu7llr7any2jxjywao2jpeojahy"
     },
     "reviews": [
       {
         "role": "moderator",
         "decision": "approved",
         "by": "moderator-1",
-        "at": "2026-12-09T07:34:43.812486Z",
-        "image_sha256": "da21d901e718511a8cca38dffdb37c7cd1c36705da2ae9c42770b4f047e6498a",
+        "at": "2026-12-25T05:56:08.522436Z",
+        "image_sha256": "aee1931f489bc6147903734cbfe30ce4a7d6b8fc0dc69374e2c07692f239203e",
         "note": ""
       },
       {
         "role": "owner",
         "decision": "approved",
         "by": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
-        "at": "2026-12-09T07:34:43.830119Z",
-        "image_sha256": "da21d901e718511a8cca38dffdb37c7cd1c36705da2ae9c42770b4f047e6498a",
+        "at": "2026-12-25T05:56:08.541810Z",
+        "image_sha256": "aee1931f489bc6147903734cbfe30ce4a7d6b8fc0dc69374e2c07692f239203e",
         "note": ""
       }
     ],
     "metadata": {
-      "name": "Brass Butler",
-      "description": "Copper cogs spin, Brass Butler pours. Steam hisses from their fingertips, mimicking the kettle's song. Sugar cubes clink like tiny cogs in their hands. Every pour, they click and whirr, counting the drops.",
-      "image": "ipfs://bafkreig2ehmqdzyykenizsry3763g7d42hbwobo2flu4ij3qwtyepzsjri",
+      "name": "Copper Alchemist",
+      "description": "Copper vials clink, Copper Alchemist mixes. Her gloves match her lab's brass. Every concoction, she whistles. A tune only chemicals understand. She adds a dash of dragon's breath, just because she can.",
+      "image": "ipfs://bafkreifo4gjr6se3yykhsa3tjs76gdheu7llr7any2jxjywao2jpeojahy",
       "attributes": [],
       "provenance": {
         "template": "demo-cast",
         "template_version": 1,
         "template_hash": "0x781f2f17e65402cef5c46a2b7767947951a8eced410d01aa104927bd7283d8f1",
-        "seed": 2665159690,
-        "attempts": 3,
-        "asset_id": "0x9cfcde654e53566f4752476d2413b1d5d976ded44189440f1d3a00af476ac530",
+        "seed": 8574,
+        "attempts": 1,
+        "asset_id": "0x20266aba100befaf308ff827acc91d3b4b436ace9bba7ffb36f9c750d11816ed",
         "consumer": "argus-mint",
         "frame": {
           "id": "card-green",
           "version": 1,
           "hash": "0xed8933833831ea63e4f8c91eea897814159af3a7b21acfb560c70162366ccf37"
         },
-        "art": "ipfs://bafkreihui4fo2xcr3tx6mbesh3thfs5gnsocsaknjjjzg6g4v7ksxngq4e",
+        "art": "ipfs://bafkreihw3dfkr6k456lhpwb43qplmijpacqzgchkefds6xdqmduijfwuqu",
         "bio": {
           "id": "demo-bio",
           "version": 1,
@@ -199,26 +175,26 @@
           "model": "mistral-nemo:12b-instruct-2407-q4_K_M"
         },
         "variables": {
-          "age": "ageless",
-          "background": "kitchen",
-          "build": "compact",
+          "age": "elderly with white hair and a wrinkled face",
+          "background": "alchemy lab",
+          "build": "heavyset",
           "colour": "copper",
-          "gender": "non-binary",
-          "pose": "pouring tea",
-          "role": "clockwork automaton, a brass robot with a round glass face and riveted limbs, no human skin"
+          "gender": "female",
+          "pose": "brewing a potion",
+          "role": "alchemist"
         },
         "model": "sdxl/aureanuanceXL_v2/aureanuanceXL_v2.safetensors"
       }
     },
-    "metadata_cid": "bafkreicuzp6mwerogzflqufdeaxzw3yuxnkvtntmu3gcmhxazijp6mbyaq",
+    "metadata_cid": "bafkreifrun65gzgsosnch2v7w7r36iqlq4ghasnognrw7a4v5meg7tkevi",
     "voucher": {
       "to": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
-      "asset_id": "0x9cfcde654e53566f4752476d2413b1d5d976ded44189440f1d3a00af476ac530",
-      "content_hash": "0xeb6351412c8d3b90e04994131187a3d20128e0ea2005bcb427f80f603466fb9e",
+      "asset_id": "0x20266aba100befaf308ff827acc91d3b4b436ace9bba7ffb36f9c750d11816ed",
+      "content_hash": "0xa23ad28e77bcbce61a65d9bbfa8ccb95ab08094f73909991da693cac1cd9331c",
       "price": 0,
       "deadline": 1900000000
     },
-    "signature": "0x01b38cab0b49cf8b9614150f92d871c40743c0505972af5d887822bc8649b8e073c3f621d911fb29e8e96f6082c12e42b8e9763b06de9733c5fbd1c70d0b5e801c",
+    "signature": "0xa9a7e2909f369ac59d7e780d72ff2778f3511ca95220a2800c1e2b02d25d0274155496021fd9ce228d18ff06841dceeb4a879652325adedf77bded3307b511411c",
     "typed_data": {
       "types": {
         "EIP712Domain": [
@@ -271,8 +247,8 @@
       },
       "message": {
         "to": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
-        "assetId": "0x9cfcde654e53566f4752476d2413b1d5d976ded44189440f1d3a00af476ac530",
-        "contentHash": "0xeb6351412c8d3b90e04994131187a3d20128e0ea2005bcb427f80f603466fb9e",
+        "assetId": "0x20266aba100befaf308ff827acc91d3b4b436ace9bba7ffb36f9c750d11816ed",
+        "contentHash": "0xa23ad28e77bcbce61a65d9bbfa8ccb95ab08094f73909991da693cac1cd9331c",
         "price": 0,
         "deadline": 1900000000
       }

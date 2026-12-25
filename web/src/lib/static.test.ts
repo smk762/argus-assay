@@ -157,6 +157,25 @@ describe("the tape", () => {
     // pack-argus-assay-5751c109c0: a segment or chunk the old denylist did not name is refused too.
     const app12 = Buffer.from([0xff, 0xec, 0x00, 0x07, ...Buffer.from("Ducky")]);
     expect(checkBinary(Buffer.concat([jpg.subarray(0, 2), app12, jpg.subarray(2)]), "x.jpg")[0]).toMatch(/APP12/);
+    // pack-argus-assay-563d0d1d84: APP0 and APP14 are checked by identifier and size (no JFXX, thumbnails, or arbitrary payloads).
+    const jfxx = Buffer.from([0xff, 0xe0, 0x00, 0x09, ...Buffer.from("JFXX\0\x10\x00")]);
+    expect(checkBinary(Buffer.concat([jpg.subarray(0, 2), jfxx, jpg.subarray(2)]), "x.jpg")[0]).toMatch(/APP0/);
+    const jfifThumb = Buffer.from([
+      0xff, 0xe0, 0x00, 0x13,
+      ...Buffer.from("JFIF\0"), 1, 1, 0, 0, 1, 0, 1, 1, 1, 0xaa, 0xbb, 0xcc,
+    ]);
+    expect(checkBinary(Buffer.concat([jpg.subarray(0, 2), jfifThumb, jpg.subarray(2)]), "x.jpg")[0]).toMatch(/APP0/);
+    const jfifTrailing = Buffer.from([
+      0xff, 0xe0, 0x00, 0x14,
+      ...Buffer.from("JFIF\0"), 1, 1, 0, 0, 1, 0, 1, 0, 0, ...Buffer.from("note"),
+    ]);
+    expect(checkBinary(Buffer.concat([jpg.subarray(0, 2), jfifTrailing, jpg.subarray(2)]), "x.jpg")[0]).toMatch(/APP0/);
+    const badApp14 = Buffer.from([0xff, 0xee, 0x00, 0x08, ...Buffer.from("SECRET")]);
+    expect(checkBinary(Buffer.concat([jpg.subarray(0, 2), badApp14, jpg.subarray(2)]), "x.jpg")[0]).toMatch(/APP14/);
+    const longAdobe = Buffer.from([0xff, 0xee, 0x00, 0x12, ...Buffer.from("Adobe"), 0, 100, 0, 0, 0, 0, 0, ...Buffer.from("note")]);
+    expect(checkBinary(Buffer.concat([jpg.subarray(0, 2), longAdobe, jpg.subarray(2)]), "x.jpg")[0]).toMatch(/APP14/);
+    const validAdobe = Buffer.from([0xff, 0xee, 0x00, 0x0e, ...Buffer.from("Adobe"), 0, 100, 0, 0, 0, 0, 0]);
+    expect(checkBinary(Buffer.concat([jpg.subarray(0, 2), validAdobe, jpg.subarray(2)]), "x.jpg")).toEqual([]);
     const cabx = Buffer.concat([Buffer.alloc(4), Buffer.from("caBX"), Buffer.from("c2pa"), Buffer.alloc(4)]);
     cabx.writeUInt32BE(4, 0);
     expect(checkBinary(Buffer.concat([png.subarray(0, 33), cabx, png.subarray(33)]), "x.png")[0]).toMatch(/caBX chunk/);

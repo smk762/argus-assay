@@ -187,9 +187,23 @@ export function checkBinary(buf, where) {
       const end = o + 2 + buf.readUInt16BE(o + 2);
       if (end > buf.length) break;
       if (marker in JPEG_TEXT) problems.push(`${where}: carries ${JPEG_TEXT[marker]} (text metadata); strip it before recording`);
-      else if (marker >= 0xe0 && marker <= 0xef && marker !== 0xe0 && marker !== 0xee) {
+      else if (marker === 0xe0) {
+        // pack-argus-assay-563d0d1d84: allow only a bare 14-byte JFIF APP0 header with no embedded thumbnail.
+        const payloadLen = end - (o + 4);
+        const label = buf.toString("latin1", o + 4, Math.min(end, o + 9));
+        if (label !== "JFIF\0" || payloadLen !== 14 || buf[o + 16] !== 0 || buf[o + 17] !== 0) {
+          problems.push(`${where}: carries a JPEG APP0 segment (${label.replace(/\0/g, "") || "metadata"}); strip it before recording`);
+        }
+      } else if (marker === 0xee) {
+        // pack-argus-assay-563d0d1d84: allow only a standard 12-byte Adobe APP14 header.
+        const payloadLen = end - (o + 4);
+        const label = buf.toString("latin1", o + 4, Math.min(end, o + 9));
+        if (label !== "Adobe" || payloadLen !== 12) {
+          problems.push(`${where}: carries a JPEG APP14 segment (${label.replace(/\0/g, "") || "metadata"}); strip it before recording`);
+        }
+      } else if (marker >= 0xe0 && marker <= 0xef) {
         const label = buf.toString("latin1", o + 4, Math.min(end, o + 16));
-        if (marker !== 0xe2 || !label.startsWith("ICC_PROFILE")) problems.push(`${where}: carries a JPEG APP${marker - 0xe0} segment (${label || "metadata"}); strip it before recording`);
+        if (marker !== 0xe2 || !label.startsWith("ICC_PROFILE\0")) problems.push(`${where}: carries a JPEG APP${marker - 0xe0} segment (${label || "metadata"}); strip it before recording`);
       }
       o = end;
       if (marker === 0xda) {

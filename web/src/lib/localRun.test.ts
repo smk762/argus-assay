@@ -222,4 +222,10 @@ describe("running assay locally", () => {
     const env = readFileSync(new URL("../../../.env.example", import.meta.url), "utf8");
     expect(env).toMatch(/^COMPOSE_PROFILES=$/m);
   });
+
+  // pack-argus-assay-10e0827a8d: empty MOCK_STEP_MS falls back to 1500 instead of passing an empty string through.
+  it("falls back to the default MOCK_STEP_MS when the variable is empty", () => {
+    expect(compose).toMatch(/- MOCK_STEP_MS=\$\{MOCK_STEP_MS:-1500\}/);
+    expect(compose).not.toMatch(/- MOCK_STEP_MS=\$\{MOCK_STEP_MS-1500\}/);
+  });
 });

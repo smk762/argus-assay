@@ -62,7 +62,7 @@ services:
       # The default only lists localhost and 127.0.0.1: LAN clients must add their LAN origin to MOCK_ORIGINS
       # or CORS/writes will be rejected.
       - MOCK_ORIGINS=${MOCK_ORIGINS:-http://localhost:${PORT:-3108},http://127.0.0.1:${PORT:-3108}}
-      - MOCK_STEP_MS=${MOCK_STEP_MS-1500}
+      - MOCK_STEP_MS=${MOCK_STEP_MS:-1500}
       - WEB_HOST=${WEB_HOST:-127.0.0.1}
       - ALLOW_LAN_MOCK=${ALLOW_LAN_MOCK:-}
       - NEXT_PUBLIC_MINT_URL=${NEXT_PUBLIC_MINT_URL:-http://localhost:8108}

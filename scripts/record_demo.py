@@ -641,7 +641,10 @@ POST_WHERE = "demo"
 
 def load_project_doc(path: Path) -> dict:
     """Load a project YAML or JSON file and require a non-empty mapping, naming the file on failure."""
-    text = path.read_text()
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        sys.exit(f"{path}: failed to read document: {e}")
     try:
         doc = json.loads(text) if path.suffix == ".json" else yaml.safe_load(text)
     except (json.JSONDecodeError, yaml.YAMLError) as e:

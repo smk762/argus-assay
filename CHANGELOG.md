@@ -12,7 +12,8 @@ bump may break things.
 ### Changed
 
 - An identity's training record is loaded with the moderator token, and shown only once one is set. argus-mint is
-  about to require it: the record's captions and errors can describe a real person.
+  about to require it: the record's captions and errors can describe a real person. If argus-mint refuses the token,
+  the record is taken off the page.
 
 ## [0.4.0] - 2026-12-21
 

@@ -47,7 +47,7 @@ Assay is where people do that reviewing. **The server is the product:** assay sh
   - Each file with its status, hash and content, and argus-mint's checks: problems, spoiler holds (by rule number only) and SingGuard's verdicts.
   - The moderator writes draft files in structured editors (the one place prompt text is typed; argus-mint checks every save) and approves or retires them.
   - **Backgrounds**, per scene: start the job that renders them, then approve or reject each image.
-  - **LoRA training** on each embodied identity: every step's status and runs, with the sibling services' ids, and one button that runs the step argus-mint says is next.
+  - **LoRA training** on each embodied identity (shown once the moderator token is set): every step's status and runs, with the sibling services' ids, and one button that runs the step argus-mint says is next.
   - **The tracker** (`/projects/{id}/tracker`): one row per teaser, with argus-mint's stages (quote final, concept chosen, image made, posted, minted), its background and its drafts. The moderator makes a teaser draft from it.
   - **A teaser draft** is reviewed like a card. Its page shows the files it was made from, by hash; the inpainting request; argus-proof's identity check; its posts; and minting, which is optional.
 

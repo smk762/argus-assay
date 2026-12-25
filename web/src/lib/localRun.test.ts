@@ -147,12 +147,17 @@ describe("running assay locally", () => {
       ["DRY_OUT=fixture"],
       ["DRY_OUT="],
       ["DRY_OUT=.record-dry web"],
+      ["DRY_OUT=.record-dry/sub"],
       ["TAPE_DIR=web/public/"],
+      ["TAPE_DIR=web/public/."],
+      ["TAPE_DIR=web/public/./tape"],
+      ["TAPE_DIR=web/public/a/b"],
+      ["TAPE_DIR=web/public/foo;bar"],
     ]) {
       const r = spawnSync("make", ["-f", makefilePath, "-n", "clean", ...args], { encoding: "utf8" });
       expect(r.status, args.join(" ")).not.toBe(0);
     }
-    for (const args of [["DRY_OUT=.record-dry"], ["DRY_OUT=.record-dry-2"]]) {
+    for (const args of [["DRY_OUT=.record-dry"], ["DRY_OUT=.record-dry-2"], ["TAPE_DIR=web/public/data-tape"]]) {
       const r = spawnSync("make", ["-f", makefilePath, "-n", "clean", ...args], { encoding: "utf8" });
       expect(r.status, args.join(" ")).toBe(0);
     }

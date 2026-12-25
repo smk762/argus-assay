@@ -101,28 +101,35 @@ describe("running a training step", () => {
 describe("training candidate thumbnails", () => {
   const file = { id: "keeper", version: 1, kind: "identity" } as ProjectFile;
 
-  it("shows the no-token state instead of broken images, then loads candidates once a token is set", async () => {
+  it("asks for no record without a token, then loads the record and its candidates once one is set", async () => {
     state.hasToken = false;
     state.fetchCandidate.mockImplementation(async (_p, _id, _v, n) => `blob:cand-${n}`);
     const { TrainingPanel } = await import("./Training");
     const el = document.createElement("div");
     const root = createRoot(el);
     await act(async () => root.render(<TrainingPanel projectId="example-teasers" file={file} />));
-    await act(async () => state.loads.shift()!(withCandidates([makeCandidate(1), makeCandidate(2)])));
     await settle();
 
-    expect(el.textContent).toMatch(/set the moderator token to see candidates/i);
-    expect(el.querySelectorAll("img")).toHaveLength(0);
-    expect(state.fetchCandidate).not.toHaveBeenCalled();
+    expect(el.textContent).toMatch(/set the moderator token \(key icon\) to see this identity's training/i);
+    expect(state.loads, "no record asked for").toHaveLength(0);
 
     state.hasToken = true;
     await act(async () => {
       setToken("mod-tok");
       root.render(<TrainingPanel projectId="example-teasers" file={file} />);
     });
+    await act(async () => state.loads.shift()!(withCandidates([makeCandidate(1), makeCandidate(2)])));
     await settle();
-
     expect([...el.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["blob:cand-1", "blob:cand-2"]);
+
+    // The token is cleared: the record goes with it.
+    state.hasToken = false;
+    await act(async () => {
+      setToken("");
+      root.render(<TrainingPanel projectId="example-teasers" file={file} />);
+    });
+    await settle();
+    expect(el.querySelectorAll("img, table")).toHaveLength(0);
     act(() => root.unmount());
   });
 
@@ -147,6 +154,8 @@ describe("training candidate thumbnails", () => {
 
       state.fetchCandidate.mockImplementation(async (_p, _id, _v, n) => `blob:fresh-${n}`);
       await act(async () => setToken("new-good-tok"));
+      expect(el.querySelector("table"), "the old token's record").toBeNull();
+      await act(async () => state.loads.shift()!(withCandidates([makeCandidate(1), makeCandidate(2)])));
       await settle();
 
       expect([...el.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["blob:fresh-1", "blob:fresh-2"]);

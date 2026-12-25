@@ -329,9 +329,31 @@ function Record({ projectId, view }: { projectId: string; view: IdentityTraining
   );
 }
 
-/** The panel on an embodied identity's file card. */
+/**
+ * The panel on an embodied identity's file card. The record describes images that can show a real person
+ * (captions, runs' errors), so argus-mint gives it to the moderator only: without a token it isn't asked for.
+ */
 export function TrainingPanel({ projectId, file }: { projectId: string; file: ProjectFile }) {
-  const view = useLoad(() => getTraining(projectId, file.id, file.version), [projectId, file.id, file.version]);
+  const { hasToken } = useMint();
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h4 className="text-small font-medium text-text-secondary">LoRA training</h4>
+        <DocLink topic="training-steps">The steps</DocLink>
+      </div>
+      {staticDemo() || hasToken ? (
+        <TrainingView projectId={projectId} file={file} />
+      ) : (
+        <Notice tone="info">Set the moderator token (key icon) to see this identity&apos;s training.</Notice>
+      )}
+    </div>
+  );
+}
+
+function TrainingView({ projectId, file }: { projectId: string; file: ProjectFile }) {
+  const [tokenEpoch, setTokenEpoch] = useState(0);
+  useEffect(() => onTokenChange(() => setTokenEpoch((n) => n + 1)), []);
+  const view = useLoad(() => getTraining(projectId, file.id, file.version), [projectId, file.id, file.version, tokenEpoch]);
   const off = useTrainingOff();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -349,11 +371,7 @@ export function TrainingPanel({ projectId, file }: { projectId: string; file: Pr
   }, [live, reload]);
   const lastRun = (step: string): StepRun | undefined => v?.record?.runs?.findLast((r) => r.step === step);
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h4 className="text-small font-medium text-text-secondary">LoRA training</h4>
-        <DocLink topic="training-steps">The steps</DocLink>
-      </div>
+    <>
       {view.error ? <Notice tone="error">{view.error}</Notice> : null}
       {!v && !view.error ? <Spinner /> : null}
       {v ? (
@@ -435,6 +453,6 @@ export function TrainingPanel({ projectId, file }: { projectId: string; file: Pr
           <Record projectId={projectId} view={v} />
         </>
       ) : null}
-    </div>
+    </>
   );
 }

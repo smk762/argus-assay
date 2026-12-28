@@ -25,27 +25,12 @@ vi.mock("@/components/MintProvider", () => ({
   }),
 }));
 
-// useLoad factory that returns error for the second call (choices)
-vi.mock("@/components/bits", () => {
-  let callCount = 0;
-  return {
-    CatalogueBadge: () => null,
-    DocLink: () => null,
-    PageTitle: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-    useLoad: vi.fn((_fn: () => Promise<unknown>, _deps?: unknown[]) => {
-      callCount++;
-      if (callCount === 1) {
-        return { data: { projects: [] as never[] }, error: null, reload: () => {} };
-      }
-      return { data: null, error: "frames unavailable", reload: () => {} };
-    }),
-  };
-});
-
-vi.mock("@/lib/api", () => ({
-  getFrames: () => Promise.reject(new Error("frames unavailable")),
-  getProjects: () => Promise.resolve({ projects: [] }),
-  getTemplates: () => Promise.reject(new Error("templates unavailable")),
+// Let the real useLoad run so the mock at @/lib/api drives the list and choices loads independently.
+vi.mock("@/lib/api", async (original) => ({
+  ...(await original<typeof import("@/lib/api")>()),
+  getFrames: vi.fn(() => Promise.reject(new Error("frames unavailable"))),
+  getProjects: vi.fn(() => Promise.resolve({ projects: [] })),
+  getTemplates: vi.fn(() => Promise.reject(new Error("templates unavailable"))),
 }));
 
 vi.mock("@/lib/demo", () => ({ staticDemo: () => false }));
@@ -67,26 +52,48 @@ describe("ProjectsPage error recovery", () => {
     await act(async () => {
       root!.render(<ProjectsPage />);
     });
-
-    // The page should show the list (empty projects) and the "New project" button
-    expect(el.textContent).toContain("New project");
-
-    // Click "New project" to enter adding mode
-    const newProjectBtn = el.querySelector("button");
-    expect(newProjectBtn).not.toBeNull();
-    await act(async () => {
-      (newProjectBtn as HTMLButtonElement).click();
-    });
-
-    // Wait for React to re-render
     await act(async () => {
       await new Promise((r) => setTimeout(r, 0));
     });
 
+    // The projects list should load cleanly with no error yet
+    expect(el.textContent).toContain("No projects on this server.");
+    expect(el.querySelectorAll('[role="alert"]')).toHaveLength(0);
+    expect(el.textContent).toContain("New project");
+
+    // Click "New project" to enter adding mode
+    const newProjectBtn = Array.from(el.querySelectorAll("button")).find((b) => b.textContent === "New project");
+    expect(newProjectBtn).toBeDefined();
+    await act(async () => {
+      newProjectBtn!.click();
+    });
+
+    // Wait for the choices load rejection and re-render
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    // Only the choices load failed; the projects list must still be intact
+    expect(el.textContent).toContain("No projects on this server.");
+    const alerts = el.querySelectorAll('[role="alert"]');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0].textContent).toContain("frames unavailable");
+
     // There should now be a Cancel button visible (the fix for pack-argus-assay-ed6d25ae87)
-    const buttons = el.querySelectorAll("button");
-    const cancelBtn = Array.from(buttons).find((b) => b.textContent?.includes("Cancel"));
-    expect(cancelBtn).not.toBeNull();
-    expect(cancelBtn!.textContent).toBe("Cancel");
+    const cancelBtn = Array.from(el.querySelectorAll("button")).find((b) => b.textContent === "Cancel");
+    expect(cancelBtn).toBeDefined();
+
+    // Clicking Cancel clears the error state and returns to the normal view
+    await act(async () => {
+      cancelBtn!.click();
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    expect(el.querySelectorAll('[role="alert"]')).toHaveLength(0);
+    expect(el.textContent).toContain("No projects on this server.");
+    expect(Array.from(el.querySelectorAll("button")).find((b) => b.textContent === "Cancel")).toBeUndefined();
+    expect(Array.from(el.querySelectorAll("button")).find((b) => b.textContent === "New project")).toBeDefined();
   });
 });

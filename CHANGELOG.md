@@ -5,6 +5,11 @@ bump may break things.
 
 ## [Unreleased]
 
+### Fixed
+
+- A project's page renders when argus-mint keeps back a consented reference's file, hash and release (what a reader
+  without the moderator token gets), and says so. It crashed on the missing hash.
+
 ## [0.5.0] - 2026-12-25
 
 ### Added

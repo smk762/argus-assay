@@ -56,6 +56,18 @@ describe("text edits", () => {
     expect(diffEdit(stored, { name: "Hana", bio: null, texts: { class: "Ranger ", stats: " No. 1" } })).toBeNull();
     expect(diffEdit(stored, { name: "Hana", bio: null, texts: { class: "Ranger", stats: "No. 2" } })).toEqual({ texts: { stats: "No. 2" } });
   });
+  it("compares trimmed current.name to trimmed next.name so stray spaces on the stored name are not treated as a change (pack-argus-assay-114d7c6f8b)", () => {
+    const stored = { name: " Hana ", bio: null, texts: {} };
+    // Same trimmed name: no edit, even though current.name has stray spaces.
+    expect(diffEdit(stored, { name: "Hana", bio: null, texts: {} })).toBeNull();
+    // Stray spaces on next.name are also ignored when trimmed values match.
+    expect(diffEdit(stored, { name: " Hana ", bio: null, texts: {} })).toBeNull();
+    // Empty or whitespace-only next.name produces no name edit.
+    expect(diffEdit(stored, { name: "", bio: null, texts: {} })).toBeNull();
+    expect(diffEdit(stored, { name: "  ", bio: null, texts: {} })).toBeNull();
+    // A genuinely different name still produces an edit.
+    expect(diffEdit(stored, { name: "Hana II", bio: null, texts: {} })).toEqual({ name: "Hana II" });
+  });
   it("compares and sends a bio as one paragraph, as argus-mint draws it (pack-argus-assay-d7f25a8abf)", () => {
     const stored = { name: "Hana", bio: "A line.\nAnd  another.", texts: {} };
     // Left as it was: no edit, though the stored text has a line break and a double space.

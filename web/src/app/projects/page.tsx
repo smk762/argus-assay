@@ -69,7 +69,12 @@ export default function ProjectsPage() {
             />
           </Card>
         ) : choices.error ? (
-          <Notice tone="error">{choices.error}</Notice>
+          <div className="flex items-center gap-2">
+            <Notice tone="error">{choices.error}</Notice>
+            <Button tone="neutral" onClick={() => setAdding(false)}>
+              Cancel
+            </Button>
+          </div>
         ) : (
           <Spinner />
         )

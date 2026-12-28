@@ -20,6 +20,7 @@ import {
   fileKey,
   filesOf,
   groupFrames,
+  isWithheld,
   PRESENCE_TEXT,
   PROJECT_KINDS,
   PROVENANCE_TEXT,
@@ -197,20 +198,24 @@ function DocBody({ file, detail }: { file: ProjectFile; detail: ProjectDetail })
         <h4 className="mt-2 text-caption text-text-muted">References</h4>
         {d.references?.length ? (
           <ul className="text-small">
-            {d.references.map((r) => (
-              <li key={r.file}>
-                <code>{r.file}</code> <Hash value={r.sha256} />: {PROVENANCE_TEXT[r.provenance?.kind as keyof typeof PROVENANCE_TEXT] ?? r.provenance?.kind ?? "no provenance"}
-                {r.provenance?.source ? `, from ${r.provenance.source}` : ""}
-                {r.provenance?.license ? `, licence ${r.provenance.license}` : ""}
-                {r.provenance?.release_sha256 ? (
-                  <>
-                    , release <Hash value={r.provenance.release_sha256} />
-                  </>
-                ) : null}
-                {r.provenance?.generator ? `, generated with ${r.provenance.generator.model ?? "a model"}${r.provenance.generator.seed != null ? ` (seed ${r.provenance.generator.seed})` : ""}` : ""}
-                {r.held_out ? ", held out of training" : ""}
-              </li>
-            ))}
+            {d.references.map((r, i) =>
+              isWithheld(r) ? (
+                <li key={i}>{PROVENANCE_TEXT.consented} (file, hash and release shown only to the moderator)</li>
+              ) : (
+                <li key={i}>
+                  <code>{r.file}</code> <Hash value={r.sha256} />: {PROVENANCE_TEXT[r.provenance?.kind as keyof typeof PROVENANCE_TEXT] ?? r.provenance?.kind ?? "no provenance"}
+                  {r.provenance?.source ? `, from ${r.provenance.source}` : ""}
+                  {r.provenance?.license ? `, licence ${r.provenance.license}` : ""}
+                  {r.provenance?.release_sha256 ? (
+                    <>
+                      , release <Hash value={r.provenance.release_sha256} />
+                    </>
+                  ) : null}
+                  {r.provenance?.generator ? `, generated with ${r.provenance.generator.model ?? "a model"}${r.provenance.generator.seed != null ? ` (seed ${r.provenance.generator.seed})` : ""}` : ""}
+                  {r.held_out ? ", held out of training" : ""}
+                </li>
+              ),
+            )}
           </ul>
         ) : (
           <p className="text-small text-text-muted">none</p>

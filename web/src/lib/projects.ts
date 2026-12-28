@@ -125,6 +125,16 @@ export interface Reference {
   held_out?: boolean;
 }
 
+/** What a reader without the moderator token gets for a reference to a real person: argus-mint keeps the rest back. */
+export interface WithheldReference {
+  provenance: { kind: "consented" };
+  file?: undefined;
+  sha256?: undefined;
+}
+
+/** Whether argus-mint kept back this reference's file, hash and release, serving only that it is `consented`. */
+export const isWithheld = (r: Reference | WithheldReference): r is WithheldReference => !r.file && !r.sha256 && r.provenance?.kind === "consented";
+
 export interface IdentityDoc extends Reviewed {
   project: string;
   voice: string;

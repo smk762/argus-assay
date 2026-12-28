@@ -13,11 +13,20 @@
   "compose-loopback",
   "cortex-copy",
   "cortex-fs-copy",
+  "cortex-private-import",
+  "cortex-read-copy",
+  "cortex-util-copy",
+  "credential-plain-http",
   "data-path-join",
   "dockerfile-user-copy",
   "entrypoints-on-top",
   "handler-scans-all",
   "handrolled-health",
+  "http-middleware",
+  "inline-atomic-write",
+  "insightface-import",
+  "inter-path-join",
+  "jsonl-splitlines",
   "missing-timeout",
   "model-call-bypass",
   "peer-url-fallback",
@@ -27,27 +36,17 @@
   "service-peer-label",
   "sibling-checkout-read",
   "silent-except",
+  "subprocess-timeout",
   "token-compare",
+  "unbounded-read",
   "urllib-scheme-allowlist"
  ],
  "entries": [
   {
-   "rule": "data-path-join",
+   "rule": "inline-atomic-write",
    "path": "scripts/record_demo.py",
-   "text": "(dst / file).write_bytes(data)",
-   "count": 1
-  },
-  {
-   "rule": "data-path-join",
-   "path": "scripts/record_demo.py",
-   "text": "d = json.loads((src_fixture / \"drafts\" / f\"{item['id']}.json\").read_text())[\"draft\"]",
-   "count": 1
-  },
-  {
-   "rule": "data-path-join",
-   "path": "scripts/record_demo.py",
-   "text": "data = (src_fixture / \"library\" / f\"{item['id']}.jpg\").read_bytes()",
-   "count": 1
+   "text": "os.replace(tmp, self.path)",
+   "count": 2
   },
   {
    "rule": "model-call-bypass",

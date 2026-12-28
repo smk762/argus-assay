@@ -146,7 +146,8 @@ export function diffEdit(
   next: { name: string; bio: string | null; texts: Record<string, string> },
 ): { name?: string; bio?: string; texts?: Record<string, string> } | null {
   const edit: { name?: string; bio?: string; texts?: Record<string, string> } = {};
-  if (next.name.trim() && next.name.trim() !== current.name) edit.name = next.name.trim();
+  const nextNameTrimmed = next.name.trim();
+  if (nextNameTrimmed && nextNameTrimmed !== current.name.trim()) edit.name = nextNameTrimmed;
   // One paragraph either way: argus-mint draws a bio with its whitespace collapsed, so both sides are compared
   // (and the edit sent) in that form. A stored bio with a line break isn't "changed" by being left alone, and a
   // change of whitespace alone changes nothing on the card.

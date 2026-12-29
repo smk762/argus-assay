@@ -67,4 +67,12 @@ describe("an identity's references", () => {
     expect(text).toContain("references/a.png");
     expect(text).not.toContain("shown only to the moderator");
   });
+
+  it("keeps a withheld reference's release out of the raw file dump", async () => {
+    const release = "ef".repeat(32);
+    const text = await page([{ provenance: { kind: "consented", release_sha256: release, source: "a shoot" } }]);
+    expect(text).toContain("shown only to the moderator");
+    expect(text).not.toContain(release);
+    expect(text).not.toContain("a shoot");
+  });
 });

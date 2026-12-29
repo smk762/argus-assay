@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   currentVerdicts,
+  docForDisplay,
+  isWithheld,
   editorChoices,
   fileLabel,
   filesOf,
@@ -72,6 +74,16 @@ describe("grouping what argus-mint sent", () => {
     const current = currentVerdicts(detail.checks, f);
     expect([...current.keys()]).toEqual(["text", "published"]);
     expect(current.get("published")).toEqual({ field: "line keep-it-lit v1: published", passed: false, detail: "rule X" });
+  });
+
+  it("redacts a withheld consented reference in the raw doc, and leaves a served one", () => {
+    const withheld = { provenance: { kind: "consented", release_sha256: "ef".repeat(32), source: "a shoot" } };
+    const own = { file: "references/own.png", sha256: "ab".repeat(32), provenance: { kind: "synthetic", source: "a render" } };
+    expect(isWithheld(withheld as never)).toBe(true);
+    expect(docForDisplay({ references: [withheld, own] })).toEqual({
+      references: [{ provenance: { kind: "consented" } }, own],
+    });
+    expect(docForDisplay({ title: "Lantern Coast" })).toEqual({ title: "Lantern Coast" });
   });
 
   it("reads a file's stored verdicts, or none", () => {

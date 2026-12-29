@@ -21,4 +21,10 @@ describe("the project page's verdicts", () => {
     expect(key).toBeDefined();
     expect(key).toMatch(/\$\{i\}/);
   });
+
+  // pack-argus-assay-4679f43393: "Counts now" is the verdict mint still holds, not every row with that field name.
+  it("asks whether each stored row is the one mint still counts", () => {
+    expect(page).toMatch(/verdictCountsNow\(stored, i, current\)/);
+    expect(page).not.toMatch(/current\.has\(v\.field\)/);
+  });
 });

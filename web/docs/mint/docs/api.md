@@ -8,7 +8,7 @@ The request and response shapes are pinned in [schema/mint-wire.schema.json](htt
 
 | Who | How |
 |---|---|
-| anyone | reads, the frame layout and preview, owner challenges |
+| anyone | reads (except where a route says otherwise), the frame layout and preview, owner challenges |
 | **moderator** | `Authorization: Bearer <ARGUS_MINT_MODERATOR_TOKEN>`. 403 if the server has no token set, 401 if it's wrong |
 | **poster** | `Authorization: Bearer <ARGUS_MINT_POSTER_TOKEN>` (argus-herald's). Accepted by `GET /posts/ready` and `POST /drafts/{id}/posted`, where the moderator token works too; every other route refuses it (401). It must differ from the moderator token |
 | **owner** | a signed EIP-4361 challenge from the wallet the card is minted to (`message` + `signature` in the body). See [review.md](review.md) |
@@ -25,7 +25,7 @@ Errors are JSON `{"detail": …}`. `detail` is usually a sentence; a failed rend
 | 401 / 403 | missing or wrong token; bad, reused or expired challenge; signer isn't the owner |
 | 404 | no such draft, template, frame, bio, sample or library entry |
 | 409 | the state doesn't allow it: already reviewed, rejected, published, not approved, nothing changed, darkroom can't render the template |
-| 422 | the request is invalid: a value outside a template's list, an unknown slot, a past deadline, every render attempt rejected |
+| 422 | the request is invalid: a value outside a template's list, an unknown slot, a past deadline, every render attempt rejected, or darkroom failing during a render |
 | 502 | a backend (darkroom, the bio writer, IPFS) failed |
 | 503 | the server isn't configured for this (no darkroom, writer, SIWE domain, signer, IPFS or Card) |
 
@@ -73,7 +73,7 @@ See [catalogue.md](catalogue.md).
 
 ## Teaser projects
 
-See [projects.md](projects.md): `GET /projects`, `GET /projects/{id}`, `POST /projects/{id}/files/{kind}/{item}/{version}` (save a draft, teaser links included), and `POST /projects/{id}/files/{kind}/{item}/{version}/review`. Writes need the moderator token. `GET /projects/{id}` without that token leaves out drafts and consented-person provenance fields.
+See [projects.md](projects.md): `GET /projects`, `GET /projects/{id}`, `POST /projects/{id}/files/{kind}/{item}/{version}` (save a draft, teaser links included), and `POST /projects/{id}/files/{kind}/{item}/{version}/review`. Writes need the moderator token. `GET /projects/{id}` without that token leaves out drafts, and everything about a reference to a real person but that it is `consented`.
 
 Backgrounds and teaser drafts ([projects.md](projects.md#backgrounds)):
 
@@ -92,9 +92,9 @@ Training an embodied identity's LoRA ([projects.md](projects.md#training-an-iden
 
 | Endpoint | Auth | |
 |---|---|---|
-| `GET /projects/{id}/identities/{identity}/{version}/training` | | `{project, identity, version, steps, next, record}`: each step's status (`not_started`, `queued`, `running`, `done`, `failed`), the one step that may start now (`next`, or `null`), and the record (`null` before the first step) |
+| `GET /projects/{id}/identities/{identity}/{version}/training` | moderator | `{project, identity, version, steps, next, record}`: each step's status (`not_started`, `queued`, `running`, `done`, `failed`), the one step that may start now (`next`, or `null`), and the record (`null` before the first step) |
 | `POST /projects/{id}/identities/{identity}/{version}/training/{step}` | moderator | start one step as a job (202), `step` one of `candidates`, `select`, `caption`, `train`, `evaluate`, `pin`. 409 unless the step before it is done, nothing of this training is queued or running, and the step isn't done; 503 when training isn't set up |
-| `GET /projects/{id}/identities/{identity}/{version}/training/candidates/{n}` | | candidate `n`'s PNG |
+| `GET /projects/{id}/identities/{identity}/{version}/training/candidates/{n}` | moderator | candidate `n`'s PNG |
 
 Posting ([projects.md](projects.md#posting)):
 
@@ -114,6 +114,8 @@ Posting ([projects.md](projects.md#posting)):
 
 See [drafts.md](drafts.md) and [review.md](review.md).
 
+The four reads need no token, for every status: a card's owner has no token and must see the image they are asked to approve ([ADR-0016](https://github.com/smk762/argus-mint/blob/dev/docs/adr/0016-drafts-and-their-images-are-readable-without-a-token.md)). Anyone who can reach the server can see drafts that aren't approved yet, so limit who can reach it if they must stay private.
+
 | Endpoint | Auth | |
 |---|---|---|
 | `GET /drafts` | | `{items, total}`, newest first. `?status=pending\|approved\|rejected\|published`, `?limit=` (1–200, default 50), `?offset=` |
@@ -131,7 +133,7 @@ See [drafts.md](drafts.md) and [review.md](review.md).
 ```json
 {
   "template": {"id": "example-portrait", "version": 1},
-  "variables": {"role": "ranger", "colour": "none", "pose": "standing"},
+  "variables": {"gender": "female", "role": "ranger", "colour": "emerald", "pose": "on guard", "background": "forest"},
   "seed": 81234,
   "model": null,
   "loras": [],
@@ -147,7 +149,7 @@ See [drafts.md](drafts.md) and [review.md](review.md).
 - Give exactly one of `asset` (the asset id is keccak256 of its UTF-8) or `asset_id` (`0x` + 64 hex).
 - Instead of `variables`/`seed`/`model`, give `library: "<entry id>"` to use a pre-rendered portrait; its variables, seed and checkpoint apply. `variables` and `model` may be left out or must match the entry; `seed` is ignored; `loras` must be empty.
 - Optional: `description` (default: the bio), `external_url`, `style`.
-- The template, frame and bio template are named by id and version, never by path, and must be approved.
+- The template, frame and bio template are named by id and version, never by path, and must be approved. The shipped `card-green` and `example-bio` are drafts: review them first, or leave `frame`, `bio` and `texts` out.
 
 Rendering can take a while: the request returns when the draft is made. If every attempt is rejected the answer is 422 with `{error, attempts}`; a bio that can't be written is 422 with `{error, bio_attempts}`.
 
@@ -175,9 +177,9 @@ Moderator: `{"role": "moderator", "approve": true, "by": "mod-1", "note": ""}` w
 | `GET /samples` | | jobs, newest first, `{items, total}`, paged with `limit`/`offset` |
 | `GET /samples/{id}` | | `{id, status: queued\|running\|done\|failed, items, …}`; each item says whether `art` and `framed` exist |
 | `GET /samples/{id}/{n}/art`, `/framed` | | sample *n*'s images (PNG) |
-| `POST /frames/{id}/{version}/preview` | | a frame (any status) on existing art: `{"art": {"draft": "<id>"}}` or `{"art": {"sample": "<id>", "n": 0}}`, plus optional `name`, `bio`, `texts`, `style`. Returns a PNG |
+| `POST /frames/{id}/{version}/preview` | | a frame (any status) on existing art: `{"art": {"draft": "<id>"}}` or `{"art": {"sample": "<id>", "n": 1}}` (samples count from 1), plus optional `name`, `bio`, `texts`, `style`. Returns a PNG |
 | `POST /frames/{id}/{version}/layout` | | `{"texts": {…}}` → where each line goes, for a browser preview |
-| `GET /frames/{id}/{version}/fonts/<path>` | | a font the frame names |
+| `GET /frames/{id}/{version}/fonts/{font}` | | a font the frame names: `{font}` is a multi-segment path parameter matching the exact relative key declared in the frame YAML (for example `fonts/CrimsonText-Regular.ttf`), looked up only in the frame's loaded font map rather than the filesystem; any undeclared or traversal path answers 404 |
 
 Samples run one at a time on a background thread and are never pinned, signed or minted. A job left queued or running by a restart reads as `failed`.
 

@@ -60,13 +60,6 @@ export function hexToHsv(hex: string): { h: number; s: number; v: number } {
 
 export const isHex = (v: string): boolean => /^#[0-9a-fA-F]{6}$/.test(v);
 
-/** A style that changes nothing is no style: argus-mint stores none. Judged on the canonical form, as sameStyle is. */
-export function isPlain(style: CardStyle | null | undefined): boolean {
-  if (!style) return true;
-  const n = normalise(style);
-  return !n.tint && Object.keys(n.slots ?? {}).length === 0;
-}
-
 /**
  * One slot's style with only what changes the card, in a fixed key order. A frame's slots have no effect of their
  * own, so `effect: "none"` is the same as no effect, and `effect_colour` means nothing without one.

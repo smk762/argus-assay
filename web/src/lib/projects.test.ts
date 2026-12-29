@@ -7,7 +7,6 @@ import {
   filesOf,
   groupFrames,
   identityVoices,
-  isId,
   knownVoices,
   nextTeaser,
   nextVersion,
@@ -105,11 +104,6 @@ describe("saving", () => {
     const doc = { id: "a", version: 2, project: "p", status: "approved", approved_by: "x", approved_at: "2026-11-18", guard: [], voice: "keeper", text: "Hi.", published: null };
     expect(saveDoc(doc)).toEqual({ voice: "keeper", text: "Hi.", published: null });
     expect(saveDoc({ title: "T", attribution: undefined })).toEqual({ title: "T" });
-  });
-
-  it("takes argus-mint's id pattern", () => {
-    expect(isId("lamp-room")).toBe(true);
-    for (const bad of ["", "-x", "Lamp", "a b", "a".repeat(65)]) expect(isId(bad), bad).toBe(false);
   });
 });
 

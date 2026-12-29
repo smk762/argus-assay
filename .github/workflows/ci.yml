@@ -25,6 +25,8 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run lint
+      # Dead files, exports and dependencies; the second pass also fails an export only a test imports.
+      - run: npm run knip
       - run: npm run typecheck
       - run: npm run wire:check
       # Committed docs in web/docs/mint/ through the shared opsec gate (@dragonhound/argus-cortex/opsec)

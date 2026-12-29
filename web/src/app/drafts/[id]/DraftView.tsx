@@ -91,6 +91,15 @@ function OwnerPanel({ d, onDone }: { d: DraftDetail; onDone: (d: DraftDetail) =>
     setError(null);
     try {
       const challenge = await ownerChallenge(d.id, approve);
+      // The challenge names the image mint holds now. Sign only the hash this page showed.
+      if (!challenge.message.includes(`urn:sha256:${d.draft.image_sha256}`)) {
+        try {
+          onDone(await getDraft(d.id));
+        } catch {
+          // Keep the mismatch visible even if reloading the draft fails.
+        }
+        throw new Error("the card was redrawn since that image was shown: look at the new one and decide again");
+      }
       let signature = "0xdemo";
       if (!demo) {
         const account = await connectWallet();

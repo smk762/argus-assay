@@ -9,7 +9,7 @@
 //
 // Run it after changing the pin, in the same PR as `wire:pull` (and the fixture, when its shape
 // changed). Every file goes through the shared opsec gate (@dragonhound/argus-cortex/opsec): it
-// refuses private IPs, home paths, emails and private denylist terms so nothing personal rides along.
+// refuses private IPs, home paths, emails, ssh logins and private denylist terms so nothing personal rides along.
 
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -36,9 +36,9 @@ const FILES = [
   "docs/cli.md",
 ];
 
-// `docs/cli.md` documents LoRA weights with the placeholder `NAME@WEIGHT` (lines 104 and 132), which
-// the `user-at-host` rule mistakes for an ssh login. Turning it off loses nothing the previous gate caught.
-const OPSEC_OPTIONS = { userAtHost: false };
+// `docs/cli.md` documents LoRA weights with the placeholder `NAME@WEIGHT`, which the `user-at-host` rule mistakes
+// for an ssh login. Only that text in that file passes: a real login anywhere, cli.md included, is still refused.
+const isPlaceholder = (path, f) => path === "docs/cli.md" && f.rule === "user-at-host" && f.match === "NAME@WEIGHT";
 
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 
@@ -51,9 +51,9 @@ async function fetchFile(repo, commit, path) {
 
 function checkOpsec(files, denylist) {
   const problems = [...files].flatMap(([path, buf]) =>
-    opsecFindings(buf.toString("utf8"), denylist, OPSEC_OPTIONS).map(
-      (f) => `${path}:${f.line}: ${f.rule} (${JSON.stringify(f.match)})`,
-    ),
+    opsecFindings(buf.toString("utf8"), denylist)
+      .filter((f) => !isPlaceholder(path, f))
+      .map((f) => `${path}:${f.line}: ${f.rule} (${JSON.stringify(f.match)})`),
   );
   if (problems.length > 0) {
     for (const problem of problems) console.error(problem);

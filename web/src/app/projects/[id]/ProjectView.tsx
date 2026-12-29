@@ -15,6 +15,7 @@ import { catalogueHref } from "@/lib/catalogueRoute";
 import { staticDemo } from "@/lib/demo";
 import {
   currentVerdicts,
+  docForDisplay,
   docOf,
   editorChoices,
   fileKey,
@@ -398,7 +399,7 @@ function FileCard({
       </details>
       <details className="text-small">
         <summary className="cursor-pointer text-text-secondary hover:text-text-primary">The file as argus-mint sent it</summary>
-        <pre className="mt-2 max-h-80 overflow-auto rounded-md bg-base-900 p-2 text-caption">{JSON.stringify(file.doc, null, 2)}</pre>
+        <pre className="mt-2 max-h-80 overflow-auto rounded-md bg-base-900 p-2 text-caption">{JSON.stringify(docForDisplay(file.doc), null, 2)}</pre>
       </details>
       <div className="flex flex-wrap items-start gap-3 border-t border-base-600/40 pt-3">
         <Decision projectId={projectId} file={file} off={off} onDone={reload} />

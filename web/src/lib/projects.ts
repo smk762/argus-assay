@@ -134,6 +134,22 @@ export interface WithheldReference {
 /** Whether argus-mint kept back this reference's file, hash and release, serving only that it is `consented`. */
 export const isWithheld = (r: Reference | WithheldReference): r is WithheldReference => !r.file && !r.sha256 && r.provenance?.kind === "consented";
 
+/**
+ * The file doc as a reader may see it: a withheld consented reference keeps only that it is consented,
+ * the same rule the References list uses (`isWithheld`). Extra fields mint left on that object stay out
+ * of the raw dump.
+ */
+export function docForDisplay(doc: Record<string, unknown>): Record<string, unknown> {
+  const refs = doc.references;
+  if (!Array.isArray(refs)) return doc;
+  return {
+    ...doc,
+    references: refs.map((r) =>
+      r && typeof r === "object" && isWithheld(r as Reference | WithheldReference) ? { provenance: { kind: "consented" } } : r,
+    ),
+  };
+}
+
 export interface IdentityDoc extends Reviewed {
   project: string;
   voice: string;

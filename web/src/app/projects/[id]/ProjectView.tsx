@@ -533,7 +533,7 @@ function Detail() {
   });
   const choices: { data: Choices | null; error: string | null } = editorChoices(lists, backgrounds);
   const off = useAuthoring();
-  if (project.error) return <Notice tone="error">{project.error}</Notice>;
+  if (project.error && !project.data) return <Notice tone="error">{project.error}</Notice>;
   if (!project.data) return <PageLoading title="Teaser project" />;
   const detail = project.data;
   const own = projectFile(detail);
@@ -588,6 +588,7 @@ function Detail() {
         <OwnFrames projectId={id} frames={lists.data?.frames ?? null} error={lists.error} />
         <BackgroundsSection projectId={id} detail={detail} list={backgrounds.data} error={backgrounds.error} reload={backgrounds.reload} />
       </div>
+      {project.error ? <Notice tone="error">{project.error}</Notice> : null}
       {choices.error ? <Notice tone="error">{choices.error}</Notice> : null}
     </>
   );

@@ -19,6 +19,7 @@ import {
   saveTarget,
   spoilerText,
   storedVerdicts,
+  verdictCountsNow,
   withProvenanceKind,
   teaserOrder,
 } from "./projects";
@@ -78,6 +79,16 @@ describe("grouping what argus-mint sent", () => {
     expect(storedVerdicts({})).toEqual([]);
     const v = { field: "prompt", sha256: "a".repeat(64), policy: "default", passed: true, detail: "", checked_at: "2026-11-18T06:31:47Z" };
     expect(storedVerdicts({ guard: [v] })).toEqual([v]);
+  });
+
+  it("counts only the latest stored verdict for a field mint still holds", () => {
+    const older = { field: "text", sha256: "a".repeat(64), policy: "default", passed: true, detail: "", checked_at: "2026-11-18T06:31:47Z" };
+    const latest = { field: "text", sha256: "b".repeat(64), policy: "default", passed: false, detail: "rule X", checked_at: "2026-11-19T06:31:47Z" };
+    const stored = [older, latest];
+    const current = new Map([["text", { field: "line keep-it-lit v1: text", passed: false, detail: "rule X" }]]);
+    expect(verdictCountsNow(stored, 0, current)).toBe(false);
+    expect(verdictCountsNow(stored, 1, current)).toBe(true);
+    expect(verdictCountsNow(stored, 1, new Map())).toBe(false);
   });
 
   it("lists the voices: the project's, and the identities' for a line", () => {

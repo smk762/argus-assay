@@ -265,6 +265,18 @@ export function currentVerdicts(checks: ProjectChecks, f: { kind: ProjectKind; i
   return out;
 }
 
+/**
+ * Whether this stored verdict is the one argus-mint still counts. `checks.guard` names the field, not
+ * the hash: a re-check leaves older rows for the same field in the file, and only the latest of those
+ * can still hold.
+ */
+export function verdictCountsNow(stored: GuardVerdict[], index: number, current: Map<string, TextCheck>): boolean {
+  const v = stored[index];
+  if (!v || !current.has(v.field)) return false;
+  for (let i = stored.length - 1; i >= 0; i--) if (stored[i].field === v.field) return i === index;
+  return false;
+}
+
 /** The verdicts stored in a file (its `guard` block), as argus-mint wrote them. */
 export const storedVerdicts = (doc: Record<string, unknown>): GuardVerdict[] => (Array.isArray(doc.guard) ? (doc.guard as GuardVerdict[]) : []);
 

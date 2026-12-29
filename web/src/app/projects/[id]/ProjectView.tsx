@@ -30,6 +30,7 @@ import {
   spoilerText,
   storedVerdicts,
   teaserOrder,
+  verdictCountsNow,
   VERDICT,
   WRITTEN_ELSEWHERE,
   type ProjectKind,
@@ -130,7 +131,7 @@ function Verdicts({ file, checks }: { file: ProjectFile; checks: ProjectChecks }
               </td>
               <td className="py-1 pr-3">{v.policy}</td>
               <td className="py-1 pr-3">{when(v.checked_at)}</td>
-              <td className="py-1">{current.has(v.field) ? "Yes" : "No: the text or the policy changed since"}</td>
+              <td className="py-1">{verdictCountsNow(stored, i, current) ? "Yes" : "No: the text or the policy changed since"}</td>
             </tr>
           ))}
         </tbody>

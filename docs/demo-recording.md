@@ -4,6 +4,10 @@ The hosted demo (`make pages`, for assay.dragonhound.dev) replays a **data tape*
 
 `fixture/` is recorded by `scripts/record_demo.py`: argus-mint's real server (`argus-mint serve`, in-process), walked through every review state. With stand-in backends it makes the **Sample data** tape; with the GPU host's darkroom and Ollama it makes a **Recorded** one. `fixture/provenance.json` tells `make tape` which. This page says what each is, and how to record. Every render, pin and on-chain step needs the maintainer's approval first.
 
+### The re-record at argus-mint `a24d181` (0.7.1.dev51, wire 1.23), 2026-12-29
+
+Recorded with `--real --cache --reject-notes --no-render`: no render ran and no bio was written. Every draft's `made_with` and `fixture/health.json` are `0.7.1.dev51+ga24d18162`. All 22 card renders, both sample images, the six backgrounds, T1's art, the 22 bios and the five reject notes are reused from the cache.
+
 ### The re-record at argus-mint `0845c2c` (0.5.1.dev15, wire 1.23), 2026-12-25
 
 Recorded with `--real --cache --reject-notes --no-render`: no render ran and no bio was written. Every draft's `made_with` and `fixture/health.json` are `0.5.1.dev15+g0845c2cd2`.

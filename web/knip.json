@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["bombadil/*.{ts,mjs}!", "scripts/*.mjs!", "src/app/**/page.static.tsx!"],
+  "project": ["**/*.{ts,tsx,mjs}!"],
+  "ignore": ["vendor/**", "src/lib/generated/**"],
+  "ignoreBinaries": ["make"],
+  "ignoreDependencies": ["tailwindcss"],
+  "ignoreIssues": {
+    "src/lib/types.ts": ["types"],
+    "src/lib/status.ts": ["duplicates"]
+  },
+  "ignoreExportsUsedInFile": true,
+  "tags": ["-testonly"]
+}

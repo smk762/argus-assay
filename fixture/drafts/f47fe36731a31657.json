@@ -1,0 +1,146 @@
+{
+  "id": "f47fe36731a31657",
+  "status": "pending",
+  "awaiting": [
+    "owner"
+  ],
+  "draft": {
+    "format": 1,
+    "kind": "teaser",
+    "request": {
+      "template_id": "shoreline",
+      "template_version": 1,
+      "template_hash": "0xb63632915b80e1aed4823b81f3a4e108ef7b28bafbf2f14e5d268ff7815a4bba",
+      "model": "sdxl/juggernautXL_ragnarokBy/juggernautXL_ragnarokBy.safetensors",
+      "loras": [],
+      "sampling": {
+        "sampler": "euler",
+        "scheduler": "normal",
+        "steps": 25,
+        "cfg": 6.0,
+        "clip_skip": 1,
+        "guidance": null
+      },
+      "width": 1024,
+      "height": 1024,
+      "prompt": "a rocky shoreline at dusk seen from high above, waves breaking, a small boat far out, painted illustration, no people, no lettering",
+      "negative": "people, person, text, letters, watermark, signature",
+      "variables": {},
+      "seed": 3729655101,
+      "init_image": null
+    },
+    "attempts": [
+      {
+        "seed": 3729655101,
+        "outcome": "ok",
+        "ref": "08505b5f5ad84e1aa1d80816f9f0b57e",
+        "detail": "",
+        "workflow": {
+          "name": "sdxl",
+          "sha256": "02e08f842f7a66e0e1be2ebc506ab8339f3b39df639beb86fc04dc240f3ef38d"
+        }
+      }
+    ],
+    "renderer": "darkroom",
+    "asset_id": null,
+    "to": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+    "name": "Lantern Coast T2",
+    "description": "",
+    "external_url": null,
+    "consumer": null,
+    "teaser": {
+      "project": {
+        "id": "example-teasers",
+        "version": 1,
+        "hash": "0xa3b4bdea8c7065bcc6266d03ed9057dcb70d516738ae21543e2e74c783d45908"
+      },
+      "links": {
+        "id": "example-teasers",
+        "version": 2,
+        "hash": "0xca2abb3cc8e29b42fd4c4ae6838aa4b6bc2b65260d31c44aabb3b4ba3f261666"
+      },
+      "number": "T2",
+      "line": {
+        "id": "every-boat",
+        "version": 1,
+        "hash": "0x7dc1b7dcf9c30960d2451e5e037dcb7a25cf9fb4bdfcb336732f731750117e6f"
+      },
+      "identity": {
+        "id": "lamp",
+        "version": 1,
+        "hash": "0xf41cf297f30362958e600e38ca4a8f49a83ece965634814f36fd40631056f9b4"
+      },
+      "scene": {
+        "id": "shoreline",
+        "version": 1,
+        "hash": "0xb63632915b80e1aed4823b81f3a4e108ef7b28bafbf2f14e5d268ff7815a4bba"
+      },
+      "presence": "viewpoint",
+      "background": {
+        "id": "shoreline-v1-01",
+        "sha256": "5891f520d430238f07b72d9fe76011d8a54e470cf48c926bbafdfdfc7f8ae67e"
+      },
+      "alt": "Looking down from a lighthouse at dusk onto rocks, breaking waves and one small boat far out."
+    },
+    "frame": {
+      "id": "example-teasers/harbour-feed",
+      "version": 1,
+      "hash": "0xe1de78fed0a4b41250735c10962af44ea3cf1df2ff1e6e9ce6015a976e920b9f"
+    },
+    "bio": null,
+    "texts": {
+      "quote": "I see every boat. None of them see me until they need to.",
+      "label": "generated image"
+    },
+    "style": null,
+    "library": null,
+    "made_with": {
+      "argus-mint": "0.7.1.dev51+ga24d18162"
+    },
+    "edits": [],
+    "auto_check": {
+      "at": "2026-12-29T02:12:13.808297Z",
+      "image_sha256": "725def1b9a92704e5b8c7873887550f42427965c03ad946fb7469a05d4398169",
+      "passed": false,
+      "checks": [
+        "art: darkroom's image guards passed it",
+        "word filter: name, text label, text quote clean",
+        "identity: identity lamp v1 is a viewpoint: nobody is painted in, so there is no figure to score"
+      ],
+      "held": [
+        "auto-moderation is off: the moderator decides"
+      ],
+      "identity": {
+        "at": "2026-12-29T02:12:13.791903Z",
+        "art_sha256": "5891f520d430238f07b72d9fe76011d8a54e470cf48c926bbafdfdfc7f8ae67e",
+        "presence": "viewpoint",
+        "outcome": "skipped",
+        "reason": "identity lamp v1 is a viewpoint: nobody is painted in, so there is no figure to score",
+        "metric": null,
+        "score": null,
+        "min_score": null,
+        "export": null,
+        "crop": null,
+        "proof_version": null,
+        "scorer": null,
+        "scorer_version": null,
+        "model_file": null
+      }
+    },
+    "art_sha256": "5891f520d430238f07b72d9fe76011d8a54e470cf48c926bbafdfdfc7f8ae67e",
+    "image_sha256": "725def1b9a92704e5b8c7873887550f42427965c03ad946fb7469a05d4398169",
+    "created_at": "2026-12-29T02:12:13.791860Z",
+    "reviews": [
+      {
+        "role": "moderator",
+        "decision": "approved",
+        "by": "moderator-1",
+        "at": "2026-12-29T02:12:13.828015Z",
+        "image_sha256": "725def1b9a92704e5b8c7873887550f42427965c03ad946fb7469a05d4398169",
+        "note": ""
+      }
+    ]
+  },
+  "published": null,
+  "posts": []
+}

@@ -20,7 +20,6 @@ const ICON_TONE: Record<Tone, string> = {
   neutral: "text-text-secondary hover:bg-base-700 hover:text-text-primary disabled:hover:bg-transparent",
   danger: "text-error hover:bg-error/15 disabled:hover:bg-transparent",
 };
-export const ICON_NEUTRAL = `${ICON_BUTTON} ${ICON_TONE.neutral}`;
 
 /** A tooltip under one icon control, on hover and keyboard focus. The control has its own `aria-label`, so this is hidden from screen readers. */
 export function Tip({ label, children }: { label: string; children: ReactNode }) {
@@ -56,16 +55,6 @@ export function Badge({ children, className = "", title, status }: { children: R
 
 export function Card({ children, className = "", as: Tag = "section" }: { children: ReactNode; className?: string; as?: "section" | "div" | "article" | "aside" }) {
   return <Tag className={`rounded-lg border border-base-600/60 bg-base-800 p-4 ${className}`}>{children}</Tag>;
-}
-
-/** SingGuard's own words on a verdict, which can run to pages. Closed until asked for; the rule's name stays in the line above it. */
-export function Reasoning({ text }: { text: string }) {
-  return (
-    <details className="text-small">
-      <summary className="cursor-pointer text-text-secondary hover:text-text-primary">SingGuard&apos;s reasoning</summary>
-      <blockquote className="mt-2 whitespace-pre-wrap border-l-2 border-base-600 pl-3 text-text-secondary">{text}</blockquote>
-    </details>
-  );
 }
 
 /** A card that opens on its summary. Closed by default; its content stays in the DOM. */

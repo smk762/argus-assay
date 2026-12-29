@@ -433,6 +433,7 @@ export async function previewFrame(
 }
 
 /** For tests: forget the memoised `/health`, or supply one a write should see. A supplied health is not re-read, so a write does not fetch. */
+/** @testonly Test helper: pin or clear the memoised /health response. */
 export function resetHealthMemo(health: Health | null = null): void {
   healthMemo = health;
   healthPinned = health !== null;

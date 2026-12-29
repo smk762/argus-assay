@@ -832,9 +832,11 @@ def owner_approves(c: TestClient, draft_id: str) -> None:
 
 def moderator_approves(c: TestClient, draft_id: str) -> None:
     """The moderator's approval, unless auto-moderation already recorded it."""
-    if "moderator" not in c.get(f"/drafts/{draft_id}").json()["awaiting"]:
+    d = c.get(f"/drafts/{draft_id}").json()
+    if "moderator" not in d["awaiting"]:
         return
-    body = {"role": "moderator", "approve": True, "by": "moderator-1", "note": ""}
+    shown = d["draft"]["image_sha256"]  # argus-mint needs it from wire 2.0, and takes it since 1.23
+    body = {"role": "moderator", "approve": True, "by": "moderator-1", "note": "", "image_sha256": shown}
     r = c.post(f"/drafts/{draft_id}/review", headers=AUTH, json=body)
     if r.status_code >= 400:
         sys.exit(f"moderator review {draft_id}: {r.status_code} {r.text}")
@@ -1087,12 +1089,13 @@ def main(a: argparse.Namespace) -> None:
                 print(f"  {name}: every bio try missed; another round ({again + 2}/{BIO_ROUNDS})", file=sys.stderr)
             if r.status_code >= 400:
                 sys.exit(f"/drafts: {r.status_code} {r.text}")
-            draft_id = r.json()["id"]
+            draft_id, shown = r.json()["id"], r.json()["draft"]["image_sha256"]
             if fate == "pending":
                 continue
             approve = fate != "rejected"
             note = "" if approve else reject_note(c, draft_id, name, a.reject_notes)
-            post(f"/drafts/{draft_id}/review", {"role": "moderator", "approve": approve, "by": "moderator-1", "note": note})
+            decision = {"role": "moderator", "approve": approve, "by": "moderator-1", "note": note, "image_sha256": shown}
+            post(f"/drafts/{draft_id}/review", decision)
             if fate == "rejected":
                 continue
             ch = post(f"/drafts/{draft_id}/challenge", {"approve": True}, auth=False)

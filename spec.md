@@ -109,7 +109,7 @@ The standalone review UI for [argus-mint](https://github.com/smk762/argus-mint),
 ## Wire
 
 - **Types:** generated from argus-mint's `schema/mint-wire.schema.json`, pinned by tag (or commit) and sha256 in `web/schema/pins.json`. `npm run wire:check` fails on drift.
-- **Version check:** assay understands wire 1.x and warns when `/health.wire_version` has another major.
+- **Version check:** assay understands wire 1.x and 2.x, and warns when `/health.wire_version` has another major.
 
 ## Demo mode
 

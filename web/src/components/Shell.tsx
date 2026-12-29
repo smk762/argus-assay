@@ -8,7 +8,7 @@ import { getDemoProvenance } from "@/lib/api";
 import { MINT_PYPI_URL, MINT_REPO_URL, REPO_URL, staticDemo } from "@/lib/demo";
 import { pagePath } from "@/lib/mintDocs";
 import { wireCompatible } from "@/lib/status";
-import { WIRE_MAJOR } from "@/lib/types";
+import { WIRE_MAJORS } from "@/lib/types";
 
 import { useLoad } from "./bits";
 import { useMint } from "./MintProvider";
@@ -76,7 +76,7 @@ const FOOT_LINK = "underline decoration-base-600 underline-offset-2 hover:text-t
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { health } = useMint();
-  const incompatible = health && !wireCompatible(health.wire_version ?? "1.0", WIRE_MAJOR);
+  const incompatible = health && !wireCompatible(health.wire_version ?? "1.0", WIRE_MAJORS);
   // A docs page is left by a full page load too. After a client navigation away from it, Back would render its
   // article on the client, and the static demo's Trusted Types refuse that innerHTML: the page threw instead (#110).
   const onDocs = pathname.startsWith("/docs");
@@ -124,7 +124,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </header>
       {incompatible ? (
         <Notice tone="error" className="mx-4 mt-4 sm:mx-6">
-          argus-mint speaks wire {health.wire_version}; this build understands {WIRE_MAJOR}.x. Upgrade assay.
+          argus-mint speaks wire {health.wire_version}; this build understands {WIRE_MAJORS.map((m) => `${m}.x`).join(" and ")}. Upgrade assay.
         </Notice>
       ) : null}
       <main className="min-w-0 flex-1 p-4 sm:p-6">{children}</main>

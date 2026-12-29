@@ -275,6 +275,30 @@ describe("record_demo.py robustness", () => {
     }
   });
 
+  it("falls back to recorded verdicts when the cache file cannot be read", () => {
+    const dir = mkdtempSync(join(tmpdir(), "assay-record-oserror-"));
+    try {
+      const cache = join(dir, "verdicts.json");
+      writeFileSync(cache, "{}\n");
+      const runner = [
+        extract("'CachedDarkroom'"),
+        "import os, stat",
+        "path = Path(sys.argv[2])",
+        "os.chmod(path, 0)",
+        "try:",
+        "    cd = ns['CachedDarkroom'](None, path, {'default:abc': [True, '']})",
+        "    print(json.dumps(cd.kept))",
+        "finally:",
+        "    os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)",
+      ].join("\n");
+      const run = spawnSync("python3", ["-c", runner, script, cache], { encoding: "utf8" });
+      expect(run.status, run.stderr).toBe(0);
+      expect(JSON.parse(run.stdout)).toEqual({ "default:abc": [true, ""] });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("does not import sample-fixture bio verdicts from a recorded directory", () => {
     const dir = mkdtempSync(join(tmpdir(), "assay-record-samples-"));
     try {

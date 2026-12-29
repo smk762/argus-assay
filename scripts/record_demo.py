@@ -453,7 +453,7 @@ class CachedDarkroom:
                         for k, v in loaded.items()
                         if isinstance(v, list) and len(v) == 2 and (v[0] or v[1] != "unchecked")
                     }
-            except ValueError as e:
+            except (OSError, ValueError) as e:
                 print(f"  {path} is unreadable ({e}); keeping only recorded verdicts", file=sys.stderr)
         self.kept: dict[str, list] = {**seed, **on_disk}
         if path and self.kept != on_disk:
@@ -461,17 +461,21 @@ class CachedDarkroom:
 
     def _write(self) -> None:
         assert self.path is not None
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_name(f".{self.path.name}.tmp")
-        tmp.write_text(json.dumps(self.kept, indent=1, ensure_ascii=False))
-        os.replace(tmp, self.path)
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_name(f".{self.path.name}.tmp")
+            tmp.write_text(json.dumps(self.kept, indent=1, ensure_ascii=False))
+            os.replace(tmp, self.path)
+        except OSError as e:
+            # A failed write must not abort the recording: the in-memory cache still holds the verdicts.
+            print(f"  {self.path} could not be written ({e}); keeping verdicts in memory", file=sys.stderr)
 
     def check_text(self, text: str, policy: str | None = None) -> tuple[bool, str]:
         key = f"{policy or 'default'}:{hashlib.sha256(text.encode()).hexdigest()}"
         if key in self.kept:
             ok, detail = self.kept[key]
             return bool(ok), str(detail)
-        if self.inner is None:
+        if self.__dict__.get("inner") is None:
             return False, "unchecked"
         ok, detail = self.inner.check_text(text, policy=policy)
         if (ok or detail != "unchecked") and self.path:
@@ -480,9 +484,10 @@ class CachedDarkroom:
         return ok, detail
 
     def __getattr__(self, attr):
-        if self.inner is None:
+        inner = self.__dict__.get("inner")
+        if inner is None:
             raise AttributeError(attr)
-        return getattr(self.inner, attr)
+        return getattr(inner, attr)
 
 
 class StandInWriter:

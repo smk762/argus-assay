@@ -262,7 +262,7 @@ export class DemoMint {
     }
     if (p[2] === "tracker") return layers?.tracker ? ok(trackerNow(layers.tracker, this.drafts.values(), currentLinks(detail))) : fail(404, NOT_RECORDED(pid, "the tracker"));
     if (p.length === 8) return fail(404, `${p[3]} v${p[4]} has no recorded candidate ${p[7]}`);
-    const view = layers?.training[`${p[3]}@${Number(p[4])}`];
+    const view = layers?.training?.[`${p[3]}@${Number(p[4])}`];
     return view ? ok(view) : fail(404, NOT_RECORDED(pid, `the training view of ${p[3]} v${Number(p[4])}`));
   }
 

@@ -460,6 +460,17 @@ describe("teaser projects in the static demo", () => {
     expect(m.post("/projects/example-teasers/files/line/x/1", { doc: {} }).status).toBe(503);
     expect(m.post("/projects/example-teasers/files/line/x/1/review", { decision: "approve", by: "me" }).status).toBe(503);
   });
+
+  // pack-argus-assay-7cebd4016a: a layers entry recorded before training existed has no training map.
+  it("answers 404, not a throw, when a project's layers have no training map", () => {
+    const t = tape();
+    const layers = t.project_layers["example-teasers"];
+    const bare = { ...t, project_layers: { "example-teasers": { backgrounds: layers.backgrounds, tracker: layers.tracker } } } as unknown as Tape;
+    const m = new DemoMint(bare);
+    const res = m.get("/projects/example-teasers/identities/keeper/1/training");
+    expect(res.status).toBe(404);
+    expect(String((res.body as { detail: string }).detail)).toMatch(/wasn't recorded|training view/);
+  });
 });
 
 describe("the client's static branch", () => {

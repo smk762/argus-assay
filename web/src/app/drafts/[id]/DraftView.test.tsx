@@ -27,6 +27,8 @@ const nav = vi.hoisted(() => ({ id: "" }));
 const mockApi = vi.hoisted(() => ({
   getDraft: vi.fn<(id: string) => Promise<DraftDetail>>(),
   moderatorReview: vi.fn<(id: string, approve: boolean, by: string, note: string, imageSha256?: string) => Promise<DraftDetail>>(),
+  ownerChallenge: vi.fn<(id: string, approve: boolean) => Promise<{ message: string; nonce: string; expires_at: string }>>(),
+  ownerReview: vi.fn<(id: string, approve: boolean, message: string, signature: string, note: string) => Promise<DraftDetail>>(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -47,6 +49,8 @@ vi.mock("@/lib/api", async (original) => ({
   frameFont: () => "font.ttf",
   frameOverlay: () => "overlay.png",
   moderatorReview: (...args: [string, boolean, string, string, string?]) => mockApi.moderatorReview(...args),
+  ownerChallenge: (...args: [string, boolean]) => (mockApi.ownerChallenge.getMockImplementation() ? mockApi.ownerChallenge(...args) : Promise.reject(new Error("ownerChallenge not mocked"))),
+  ownerReview: (...args: [string, boolean, string, string, string]) => mockApi.ownerReview(...args),
   // argus-mint's answer to a publish: the same draft, published. The record is a published fixture draft's.
   publishDraft: async (id: string) => ({ ...read(`drafts/${id}.json`), status: "published", published: read(`drafts/${idOf("Brass Butler")}.json`).published }),
 }));
@@ -54,6 +58,8 @@ vi.mock("@/lib/api", async (original) => ({
 afterEach(() => {
   mockApi.getDraft.mockReset();
   mockApi.moderatorReview.mockReset();
+  mockApi.ownerChallenge.mockReset();
+  mockApi.ownerReview.mockReset();
   mint.health = { capabilities: {} };
   mint.hasToken = false;
 });
@@ -161,5 +167,42 @@ describe("moderator review on a redrawn card (409)", () => {
     expect(mockApi.moderatorReview).toHaveBeenCalledTimes(2);
     expect(mockApi.moderatorReview).toHaveBeenLastCalledWith(pendingId, true, "mod-1", "", redrawnSha);
     act(() => root.unmount());
+  });
+});
+
+// pack-argus-assay-dbf4406401: the owner signs only a challenge that names the image on screen.
+describe("owner review bound to the shown image", () => {
+  it("refuses to sign a challenge for a different image, reloads the draft, and does not send a review", async () => {
+    const { default: DraftView } = await import("./DraftView");
+    const pendingId = idOf("Library Pick");
+    const initial = read(`drafts/${pendingId}.json`) as DraftDetail;
+    const redrawnSha = "e".repeat(64);
+    const redrawn: DraftDetail = { ...initial, draft: { ...initial.draft, image_sha256: redrawnSha } };
+    let loads = 0;
+    mockApi.getDraft.mockImplementation(async () => (++loads === 1 ? initial : redrawn));
+    mockApi.ownerChallenge.mockResolvedValue({
+      message: `localhost wants you to sign in\nResources:\n- urn:argus-mint:draft:${pendingId}\n- urn:sha256:${redrawnSha}`,
+      nonce: "n",
+      expires_at: "2026-12-29T00:00:00Z",
+    });
+
+    mint.health = { capabilities: { owner_review: true }, mock: true } as typeof mint.health;
+    nav.id = pendingId;
+    const el = document.createElement("div");
+    const root = createRoot(el);
+    await act(async () => root.render(<DraftView />));
+    await settle();
+
+    const approveBtn = () => [...el.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Approve as demo owner")!;
+    expect(approveBtn(), "demo owner approve").toBeDefined();
+    await act(async () => approveBtn().click());
+    await settle();
+
+    expect(mockApi.ownerReview).not.toHaveBeenCalled();
+    expect(el.textContent).toContain("the card was redrawn since that image was shown");
+    expect(loads).toBe(2);
+    expect(el.querySelector("img")?.getAttribute("src")).toBe(`/img/${pendingId}/image?v=${redrawnSha.slice(0, 16)}`);
+    act(() => root.unmount());
+    mint.health = { capabilities: {} };
   });
 });

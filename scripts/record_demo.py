@@ -404,7 +404,8 @@ class CachedWriter:
 def recorded_verdicts(src_fixture: Path) -> dict[str, list]:
     """SingGuard verdicts from an earlier real recording (``provenance.json`` kind ``recorded``):
     project file ``guard`` blocks and ``ok`` bio attempts, keyed by ``<policy>:<sha256(text)>``.
-    Never reads a ``sample`` fixture, whose verdicts came from a stand-in."""
+    Never reads a ``sample`` fixture, whose verdicts came from a stand-in. A malformed project or
+    draft file is skipped so the rest of the recording still seeds the cache."""
     prov_path = src_fixture / "provenance.json"
     if not prov_path.is_file():
         return {}
@@ -415,16 +416,23 @@ def recorded_verdicts(src_fixture: Path) -> dict[str, list]:
         return {}
     out: dict[str, list] = {}
     for pf in sorted((src_fixture / "projects").glob("*.json")) if (src_fixture / "projects").is_dir() else ():
-        for f in json.loads(pf.read_text()).get("files", []):
-            for g in f.get("doc", {}).get("guard", []):
-                if not g.get("passed") and g.get("detail") == "unchecked":
-                    continue
-                out[f"{g['policy']}:{g['sha256']}"] = [bool(g["passed"]), str(g.get("detail", ""))]
+        try:
+            files = json.loads(pf.read_text()).get("files", [])
+            for f in files:
+                for g in (f.get("doc") or {}).get("guard", []):
+                    if not g.get("passed") and g.get("detail") == "unchecked":
+                        continue
+                    out[f"{g['policy']}:{g['sha256']}"] = [bool(g["passed"]), str(g.get("detail", ""))]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+            print(f"  {pf} skipped ({e})", file=sys.stderr)
     for df in sorted((src_fixture / "drafts").glob("*.json")) if (src_fixture / "drafts").is_dir() else ():
-        bio = (json.loads(df.read_text()).get("draft") or {}).get("bio") or {}
-        for att in bio.get("attempts", []):
-            if att.get("outcome") == "ok":
-                out[f"default:{hashlib.sha256(att['text'].encode()).hexdigest()}"] = [True, ""]
+        try:
+            bio = (json.loads(df.read_text()).get("draft") or {}).get("bio") or {}
+            for att in bio.get("attempts", []):
+                if att.get("outcome") == "ok":
+                    out[f"default:{hashlib.sha256(att['text'].encode()).hexdigest()}"] = [True, ""]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+            print(f"  {df} skipped ({e})", file=sys.stderr)
     return out
 
 

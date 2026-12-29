@@ -255,6 +255,26 @@ describe("record_demo.py robustness", () => {
       "exec(compile(ast.Module(body=nodes, type_ignores=[]), sys.argv[1], 'exec'), ns)",
     ].join("\n");
 
+  it("skips a malformed project file and still loads the rest", () => {
+    const dir = mkdtempSync(join(tmpdir(), "assay-record-badjson-"));
+    try {
+      mkdirSync(join(dir, "projects"), { recursive: true });
+      writeFileSync(join(dir, "provenance.json"), JSON.stringify({ kind: "recorded" }));
+      writeFileSync(join(dir, "projects", "bad.json"), "{");
+      const sha = "c".repeat(64);
+      writeFileSync(
+        join(dir, "projects", "good.json"),
+        JSON.stringify({ files: [{ doc: { guard: [{ policy: "default", sha256: sha, passed: true, detail: "" }] } }] }),
+      );
+      const runner = `${extract("'recorded_verdicts'")}\nprint(json.dumps(sorted(ns['recorded_verdicts'](Path(sys.argv[2])))))`;
+      const run = spawnSync("python3", ["-c", runner, script, dir], { encoding: "utf8" });
+      expect(run.status, run.stderr).toBe(0);
+      expect(JSON.parse(run.stdout)).toEqual([`default:${sha}`]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("does not import sample-fixture bio verdicts from a recorded directory", () => {
     const dir = mkdtempSync(join(tmpdir(), "assay-record-samples-"));
     try {

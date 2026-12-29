@@ -9,6 +9,8 @@ bump may break things.
 
 - A project's page renders when argus-mint keeps back a consented reference's file, hash and release (what a reader
   without the moderator token gets), and says so. It crashed on the missing hash.
+- The opsec gate over argus-mint's imported docs refuses an ssh login (`user@host`) again. The rule was off for every
+  file because of one placeholder in `docs/cli.md`; now only that placeholder passes.
 
 ## [0.5.0] - 2026-12-25
 

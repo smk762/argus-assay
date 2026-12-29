@@ -316,6 +316,12 @@ describe("record_demo.py robustness", () => {
     expect(run.stdout.trim()).toBe("ok");
   });
 
+  it("lists a cached safety rejection for purge, and names each refused ref as it happens", () => {
+    expect(py).toMatch(/safety_rejected[\s\S]{0,200}refused\.append\(meta\["ref"\]\)/);
+    expect(py).toMatch(/darkroom refused \{r\.ref\}; purge it/);
+    expect(py).toMatch(/darkroom refused \{meta\['ref'\]\}; purge it/);
+  });
+
   it("does not import sample-fixture bio verdicts from a recorded directory", () => {
     const dir = mkdtempSync(join(tmpdir(), "assay-record-samples-"));
     try {

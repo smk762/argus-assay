@@ -4,16 +4,19 @@
 // file no longer matches its hash, and the docs page (/docs) renders these files, never mint's live
 // branch. Adapted from argus-sightline's scripts/docs-pull.mjs.
 //
-//   node scripts/docs-pull.mjs        (or: make docs-pull / npm run docs:pull)
+//   node scripts/docs-pull.mjs          (or: make docs-pull / npm run docs:pull)
+//   node scripts/docs-pull.mjs --check  (or: npm run docs:check — offline opsec gate over committed docs)
 //
 // Run it after changing the pin, in the same PR as `wire:pull` (and the fixture, when its shape
-// changed). The opsec gate refuses the import if a file carries a private IP, a home path or an
-// email address: the docs are served from this UI, so nothing personal may ride along.
+// changed). Every file goes through the shared opsec gate (@dragonhound/argus-cortex/opsec): it
+// refuses private IPs, home paths, emails and private denylist terms so nothing personal rides along.
 
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { denylistFromEnv, opsecFindings } from "@dragonhound/argus-cortex/opsec";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const pinsPath = join(root, "schema", "pins.json");
@@ -33,11 +36,9 @@ const FILES = [
   "docs/cli.md",
 ];
 
-const OPSEC = [
-  [/\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/, "a private IP address"],
-  [/(?:^|[\s"'(`])(?:\/home\/[a-z_][\w-]*|\/Users\/\w+|[A-Z]:\\Users\\)/m, "a home directory path"],
-  [/\b[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b/i, "an email address"],
-];
+// `docs/cli.md` documents LoRA weights with the placeholder `NAME@WEIGHT` (lines 104 and 132), which
+// the `user-at-host` rule mistakes for an ssh login. Turning it off loses nothing the previous gate caught.
+const OPSEC_OPTIONS = { userAtHost: false };
 
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 
@@ -48,25 +49,33 @@ async function fetchFile(repo, commit, path) {
   return Buffer.from(await resp.arrayBuffer());
 }
 
-function opsec(path, text) {
-  return OPSEC.flatMap(([re, what]) => {
-    const m = re.exec(text);
-    return m ? [`${path}: ${what} (${JSON.stringify(m[0].trim())})`] : [];
-  });
+function checkOpsec(files, denylist) {
+  const problems = [...files].flatMap(([path, buf]) =>
+    opsecFindings(buf.toString("utf8"), denylist, OPSEC_OPTIONS).map(
+      (f) => `${path}:${f.line}: ${f.rule} (${JSON.stringify(f.match)})`,
+    ),
+  );
+  if (problems.length > 0) {
+    for (const problem of problems) console.error(problem);
+    throw new Error("opsec gate: fix these in argus-mint before importing its docs");
+  }
 }
 
-async function main() {
+async function checkCommitted() {
+  const denylist = denylistFromEnv(process.env);
+  const files = new Map(await Promise.all(FILES.map(async (path) => [path, await readFile(join(outDir, path))])));
+  checkOpsec(files, denylist);
+  console.log(`Checked ${files.size} committed files in docs/mint/.`);
+}
+
+async function pull() {
+  const denylist = denylistFromEnv(process.env);
   const pins = JSON.parse(await readFile(pinsPath, "utf8"));
   const { repo, tag } = pins.mint;
   if (!/^[0-9a-f]{40}$/.test(tag)) throw new Error(`mint.tag must be a full commit sha, not ${JSON.stringify(tag)}`);
 
   const files = new Map(await Promise.all(FILES.map(async (path) => [path, await fetchFile(repo, tag, path)])));
-
-  const problems = [...files].flatMap(([p, buf]) => opsec(p, buf.toString("utf8")));
-  if (problems.length > 0) {
-    for (const problem of problems) console.error(problem);
-    throw new Error("opsec gate: fix these in argus-mint before importing its docs");
-  }
+  checkOpsec(files, denylist);
 
   await rm(outDir, { recursive: true, force: true });
   const docs = {};
@@ -81,4 +90,8 @@ async function main() {
   if (!pins.mint.version) console.log("Set mint.version in schema/pins.json to the package version at that commit.");
 }
 
-await main();
+if (process.argv.includes("--check")) {
+  await checkCommitted();
+} else {
+  await pull();
+}

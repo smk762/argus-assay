@@ -136,8 +136,7 @@ export function shortAddress(address: string): string {
   return address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address;
 }
 
-/** The reviewer argus-mint records when its platform checks approve for the moderator. */
-export const AUTO_REVIEWER = "auto: platform checks";
+/** Whether argus-mint's platform checks recorded this review automatically. */
 export const isAutoReview = (by: string): boolean => by.startsWith("auto:");
 
 /** Only what changed goes in an edit: unchanged fields are left out (argus-mint leaves them as they are). */

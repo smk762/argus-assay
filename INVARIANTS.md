@@ -38,7 +38,7 @@ lists the rules with no check here yet. A new rule goes in as a check plus a row
 | A static demo page without its CSP | `check-static.mjs` (CI `pages`) |
 | A static demo page without exactly one `<h1>` (its HTML is the loading render, so a heading drawn only from loaded data is missing) | `check-static.mjs` (CI `pages`); `components/bits.tsx` `PageLoading` |
 | Wire types, imported docs or the demo fixture out of step with the pin | `wire:check` (CI `web`); `sync.test.ts`; `mint-drift.yml` flags argus-mint `dev` moving past the pin |
-| An imported doc carrying a private IP, a home path or an email | `docs-pull.mjs`'s opsec gate (at import; the hashes in `sync.test.ts` then hold the files) |
+| An imported doc carrying a private IP, a home or server path, an email or a private denylist term | `docs-pull.mjs` using `@dragonhound/argus-cortex/opsec` (at import, and in CI `web` via `npm run docs:check` with `OPSEC_DENYLIST`; the hashes in `sync.test.ts` hold the files) |
 | An imported doc running markup or loading anything from elsewhere | `mintDocs.test.ts` "drops raw HTML and unsafe links…", "loads no image" |
 | Work pushed to `main`, or `main` ahead of `dev` (Branches) | GitHub ruleset "main: releases from dev only" (a PR is required and must pass `main-follows-dev`; no force push or deletion; no bypass); CI `branch-rule.yml` (a PR into `main` only from `dev`; `main` moves only to a `dev` commit or a release merge with its tree) |
 | The image fails to build, runs as root, or doesn't serve `/` (its build stage copies `web/` alone; `next build` type-checks via `web/tsconfig.build.json`, without the tests) | CI `docker` (builds the Dockerfile, checks `id -u` is 1000 and `GET /` is 200) |

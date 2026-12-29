@@ -69,5 +69,8 @@ export type DraftStatus = DraftSummary["status"];
 export type CatalogueKind = CatalogueEntry["kind"];
 export type CatalogueStatus = CatalogueEntry["status"];
 
-/** The wire major this build understands. argus-mint reports its own in `/health.wire_version`. */
-export const WIRE_MAJOR = "1";
+/**
+ * The wire majors this build understands. argus-mint reports its own in `/health.wire_version`. All 2.0 changes is that a
+ * moderator's review must name its image, which assay has done since 1.23, so one build works with a server of either.
+ */
+export const WIRE_MAJORS: readonly string[] = ["1", "2"];

@@ -5,6 +5,11 @@ bump may break things.
 
 ## [Unreleased]
 
+### Changed
+
+- Works with an argus-mint on wire 2.x as well as 1.x. In 2.0 a moderator's review must name the image it is about,
+  which assay already does.
+
 ### Fixed
 
 - A project's page renders when argus-mint keeps back a consented reference's file, hash and release (what a reader

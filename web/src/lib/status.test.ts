@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { allowedModels, awaitingText, madeWith, byFamily, checkpointName, diffEdit, draftSources, isAutoReview, loraChoices, loraOptions, loraText, modelFamily, samplingFor, samplingHint, samplingText, canPublish, catalogueAction, moderatorCanReview, ownerCanReview, shortHash, wireCompatible } from "./status";
-import type { Health } from "./types";
+import { WIRE_MAJORS, type Health } from "./types";
 
 const health = (publish: boolean) => ({ capabilities: { publish } }) as unknown as Health;
 
@@ -32,8 +32,12 @@ describe("catalogue", () => {
 
 describe("wire and formatting", () => {
   it("compares wire majors", () => {
-    expect(wireCompatible("1.1", "1")).toBe(true);
-    expect(wireCompatible("2.0", "1")).toBe(false);
+    expect(wireCompatible("1.1", ["1"])).toBe(true);
+    expect(wireCompatible("2.0", ["1"])).toBe(false);
+  });
+  it("understands wire 1.x and 2.x, and no other", () => {
+    expect(["1.0", "1.23", "2.0", "2.7"].every((v) => wireCompatible(v, WIRE_MAJORS))).toBe(true);
+    expect(["0.9", "3.0", "20.1", ""].some((v) => wireCompatible(v, WIRE_MAJORS))).toBe(false);
   });
   it("shortens hashes", () => {
     expect(shortHash("0x0123456789abcdef")).toBe("0x0123456789…");

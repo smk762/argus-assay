@@ -116,7 +116,7 @@ export function catalogueAction(status: CatalogueStatus): "approve" | "retire" |
 }
 
 /** Whether this build understands the server's wire version. */
-export const wireCompatible = (version: string, major: string): boolean => version.split(".", 1)[0] === major;
+export const wireCompatible = (version: string, majors: readonly string[]): boolean => majors.includes(version.split(".", 1)[0]);
 
 /** Whether the server's `wire_version` ("1.23") is at least `major.minor` numerically ("1.9" < "1.23"). */
 export function wireAtLeast(version: string | undefined, major: number, minor: number): boolean {

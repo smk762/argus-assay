@@ -1002,6 +1002,9 @@ def main(a: argparse.Namespace) -> None:
                     meta = json.loads(hit.read_text())
                     print(f"  render from the cache ({meta['ref']}, {meta.get('outcome', 'ok')})", file=sys.stderr)
                     if meta.get("outcome") == "safety_rejected":
+                        if meta.get("ref"):
+                            refused.append(meta["ref"])
+                            print(f"darkroom refused {meta['ref']}; purge it", file=sys.stderr)
                         return GenResult.safety_rejected(meta["detail"], ref=meta["ref"])
                     return GenResult.ok(hit.with_suffix(".png").read_bytes(), ref=meta["ref"], workflow=meta["workflow"])
                 if a.no_render:  # bios only: a render not in the cache stops the run (after the bios that need none)
@@ -1013,6 +1016,7 @@ def main(a: argparse.Namespace) -> None:
                     r = darkroom.generate(req) if init is None else darkroom.generate(req, init=init)
                     if r.outcome == "safety_rejected" and r.ref:
                         refused.append(r.ref)
+                        print(f"darkroom refused {r.ref}; purge it", file=sys.stderr)
                         if hit:
                             hit.parent.mkdir(parents=True, exist_ok=True)
                             hit.write_text(json.dumps({"ref": r.ref, "outcome": r.outcome, "detail": r.detail}))

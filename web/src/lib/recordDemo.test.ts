@@ -322,6 +322,21 @@ describe("record_demo.py robustness", () => {
     expect(py).toMatch(/darkroom refused \{meta\['ref'\]\}; purge it/);
   });
 
+  it("resolves --until across UTC midnight to an absolute deadline", () => {
+    const runner = [
+      extract("'resolve_until'"),
+      "now = datetime(2026, 12, 29, 23, 0, tzinfo=UTC)",
+      "deadline = ns['resolve_until']('02:00', now)",
+      "print(deadline.isoformat())",
+      "late = datetime(2026, 12, 30, 0, 5, tzinfo=UTC)",
+      "assert late < deadline",
+      "assert datetime(2026, 12, 30, 2, 0, tzinfo=UTC) >= deadline",
+    ].join("\n");
+    const run = spawnSync("python3", ["-c", runner, script], { encoding: "utf8" });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout.trim()).toBe("2026-12-30T02:00:00+00:00");
+  });
+
   it("does not import sample-fixture bio verdicts from a recorded directory", () => {
     const dir = mkdtempSync(join(tmpdir(), "assay-record-samples-"));
     try {

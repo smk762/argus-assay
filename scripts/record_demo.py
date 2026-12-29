@@ -39,7 +39,7 @@ import shutil
 import sys
 import tempfile
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -111,6 +111,7 @@ for n, (name, role, gender, age, build, colour, pose, background, klass, fate) i
     CARDS.append((name, CAST, {"role": ROLE[role], "gender": gender, "age": age, "build": build, "colour": colour, "pose": pose,
                                "background": background}, CAST_SEED.get(name, 8501 + n), {"class": klass, "stats": f"No. {n + 6}"}, fate))  # fmt: skip
 UNTIL = ""  # --until HH:MM (UTC): start no GPU work at or after it
+UNTIL_DEADLINE: datetime | None = None  # UNTIL resolved once at startup, so a cutoff past midnight still holds
 BIO_ROUNDS = 3  # rounds of the bio template's max_attempts per draft
 SEEDS: dict[str, int] = {}  # per-card seed overrides, from --seed NAME=SEED (a re-roll)
 TEASER_SEEDS: dict[str, int] = {}  # per-teaser figure seed overrides, from --teaser-seed NUMBER=SEED (a re-roll)
@@ -540,6 +541,17 @@ GATE: dict[str, DarkroomClient | None] = {"darkroom": None}  # a real run's dark
 OOM = ("out of memory", "would exceed allowed memory")
 
 
+def resolve_until(until: str, now: datetime) -> datetime | None:
+    """``--until HH:MM`` as an absolute UTC deadline. If that clock time has already passed, it is tomorrow."""
+    if not until:
+        return None
+    hour, minute = (int(part) for part in until.split(":"))
+    deadline = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if deadline <= now:
+        deadline += timedelta(days=1)
+    return deadline
+
+
 def gpu_window(real: bool) -> None:
     """Start no GPU work from :50 to :05 (a scheduled job has the GPU then, and needs a few minutes to
     release it), nor while darkroom is busy with someone else's job."""
@@ -548,7 +560,7 @@ def gpu_window(real: bool) -> None:
         return
     while True:
         now = datetime.now(UTC)
-        if UNTIL and f"{now:%H:%M}" >= UNTIL:
+        if UNTIL_DEADLINE and now >= UNTIL_DEADLINE:
             sys.exit(f"{now:%H:%M} UTC: past --until {UNTIL}; stopping before more GPU work (rerun with the same --cache to resume)")
         if now.minute >= 50 or now.minute < 5:
             wait = ((65 - now.minute) % 60) * 60 - now.second
@@ -1305,6 +1317,7 @@ if __name__ == "__main__":
     ap.add_argument("--rewrite-bio", action="append", default=[], metavar="NAME", help="with --cache: write this card's bio afresh")
     args = ap.parse_args()
     UNTIL = args.until or ""
+    UNTIL_DEADLINE = resolve_until(UNTIL, datetime.now(UTC))
     for kv in args.seed:
         card, _, value = kv.rpartition("=")
         SEEDS[card] = int(value)

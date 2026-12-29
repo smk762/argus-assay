@@ -299,6 +299,23 @@ describe("record_demo.py robustness", () => {
     }
   });
 
+  it("raises AttributeError, not RecursionError, when CachedDarkroom has no inner", () => {
+    const runner = [
+      extract("'CachedDarkroom'"),
+      "cd = ns['CachedDarkroom'].__new__(ns['CachedDarkroom'])",
+      "try:",
+      "    cd.generate",
+      "    raise SystemExit('expected AttributeError')",
+      "except AttributeError:",
+      "    print('ok')",
+      "except RecursionError:",
+      "    raise SystemExit('recurred')",
+    ].join("\n");
+    const run = spawnSync("python3", ["-c", runner, script], { encoding: "utf8" });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout.trim()).toBe("ok");
+  });
+
   it("does not import sample-fixture bio verdicts from a recorded directory", () => {
     const dir = mkdtempSync(join(tmpdir(), "assay-record-samples-"));
     try {

@@ -195,14 +195,21 @@ describe("the in-browser argus-mint and the mock answer alike", { timeout: 20_00
 
     // After an owner edit redraws the card (giving it a new image_sha256), a review carrying the old hash is 409.
     const oldSha = pending!.image_sha256;
-    await fromMock("POST", `/drafts/${pending!.id}/edit`, { name: "Redrawn Card", message: "m", signature: "0xdemo" });
-    fromDemo(m, "POST", `/drafts/${pending!.id}/edit`, { name: "Redrawn Card", message: "m", signature: "0xdemo" });
+    const [mockEdit, demoEdit] = [
+      await fromMock("POST", `/drafts/${pending!.id}/edit`, { name: "Redrawn Card", message: "m", signature: "0xdemo" }),
+      fromDemo(m, "POST", `/drafts/${pending!.id}/edit`, { name: "Redrawn Card", message: "m", signature: "0xdemo" }),
+    ];
+    expect(mockEdit.status).toBe(200);
+    expect(demoEdit.status).toBe(200);
+    expect((mockEdit.body as DraftDetail).draft.image_sha256).not.toBe(oldSha);
+    expect((demoEdit.body as DraftDetail).draft.image_sha256).not.toBe(oldSha);
     const [mockAfterEdit, demoAfterEdit] = [
       await fromMock("POST", `/drafts/${pending!.id}/review`, { role: "moderator", approve: true, by: "parity", note: "", image_sha256: oldSha }),
       fromDemo(m, "POST", `/drafts/${pending!.id}/review`, { role: "moderator", approve: true, by: "parity", note: "", image_sha256: oldSha }),
     ];
     expect(mockAfterEdit.status).toBe(409);
     expect(demoAfterEdit).toEqual(mockAfterEdit);
+    expect((mockAfterEdit.body as { detail: string }).detail).toMatch(/the card was redrawn since that image was shown/);
 
     // A decision that is neither approve nor retire is refused, and leaves the draft template a draft.
     for (const decision of [undefined, "reject"]) await refused(m, "/templates/demo-portrait/2/review", { decision, by: "parity" });

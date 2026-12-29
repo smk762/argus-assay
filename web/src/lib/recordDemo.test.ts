@@ -241,6 +241,39 @@ describe("record_demo.py", () => {
   });
 });
 
+describe("record_demo.py robustness", () => {
+  const script = fileURLToPath(new URL("../../../scripts/record_demo.py", import.meta.url));
+  const extract = (wanted: string) =>
+    [
+      "import ast, hashlib, json, os, sys",
+      "from datetime import UTC, datetime, timedelta",
+      "from pathlib import Path",
+      "tree = ast.parse(Path(sys.argv[1]).read_text())",
+      `wanted = {${wanted}}`,
+      "nodes = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef, ast.Assign, ast.AnnAssign)) and (getattr(n, 'name', None) in wanted or (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in wanted for t in n.targets)) or (isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name) and n.target.id in wanted))]",
+      "ns = {'Path': Path, 'json': json, 'hashlib': hashlib, 'os': os, 'sys': sys, 'datetime': datetime, 'UTC': UTC, 'timedelta': timedelta}",
+      "exec(compile(ast.Module(body=nodes, type_ignores=[]), sys.argv[1], 'exec'), ns)",
+    ].join("\n");
+
+  it("does not import sample-fixture bio verdicts from a recorded directory", () => {
+    const dir = mkdtempSync(join(tmpdir(), "assay-record-samples-"));
+    try {
+      mkdirSync(join(dir, "samples"), { recursive: true });
+      writeFileSync(join(dir, "provenance.json"), JSON.stringify({ kind: "recorded" }));
+      writeFileSync(
+        join(dir, "samples", "job.json"),
+        JSON.stringify({ items: [{ bio_attempts: [{ outcome: "ok", text: "stand-in bio" }] }] }),
+      );
+      const runner = `${extract("'recorded_verdicts'")}\nprint(json.dumps(ns['recorded_verdicts'](Path(sys.argv[2]))))`;
+      const run = spawnSync("python3", ["-c", runner, script, dir], { encoding: "utf8" });
+      expect(run.status, run.stderr).toBe(0);
+      expect(JSON.parse(run.stdout)).toEqual({});
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("the recording doc", () => {
   it("says the published Anvil key must hold no role on the demo contract", () => {
     expect(doc).toMatch(/must hold no role on the contract/);

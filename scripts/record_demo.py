@@ -425,11 +425,6 @@ def recorded_verdicts(src_fixture: Path) -> dict[str, list]:
         for att in bio.get("attempts", []):
             if att.get("outcome") == "ok":
                 out[f"default:{hashlib.sha256(att['text'].encode()).hexdigest()}"] = [True, ""]
-    for sf in sorted((src_fixture / "samples").glob("*.json")) if (src_fixture / "samples").is_dir() else ():
-        for item in json.loads(sf.read_text()).get("items", []):
-            for att in item.get("bio_attempts", []):
-                if att.get("outcome") == "ok":
-                    out[f"default:{hashlib.sha256(att['text'].encode()).hexdigest()}"] = [True, ""]
     return out
 
 

@@ -138,4 +138,34 @@ describe("useLoad", () => {
       vi.useRealTimers();
     }
   });
+
+  // pack-argus-assay-b440237ba3: a poll while the last request is still out must not drop that answer.
+  it("keeps a slow answer that arrives after a poll asked to reload", async () => {
+    const pending: Array<{ resolve: (v: string) => void }> = [];
+    const seen: Seen[] = [];
+    let reload = () => {};
+    function SlowProbe() {
+      const loaded = useLoad(
+        () =>
+          new Promise<string>((resolve) => {
+            pending.push({ resolve });
+          }),
+        [],
+      );
+      reload = loaded.reload;
+      seen.push({ data: loaded.data, error: loaded.error });
+      return null;
+    }
+    const el = document.createElement("div");
+    root = createRoot(el);
+    await act(async () => root!.render(<SlowProbe />));
+    expect(pending).toHaveLength(1);
+    await act(async () => reload());
+    expect(pending).toHaveLength(1);
+    await act(async () => pending[0].resolve("slow job"));
+    expect(seen[seen.length - 1]).toEqual({ data: "slow job", error: null });
+    expect(pending).toHaveLength(2);
+    await act(async () => pending[1].resolve("slow job again"));
+    expect(seen[seen.length - 1]).toEqual({ data: "slow job again", error: null });
+  });
 });

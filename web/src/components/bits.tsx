@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { docsUrl, type DocsTopic } from "@/lib/mintDocs";
 import { CATALOGUE_STATUS, DRAFT_STATUS, shortHash, type Tone } from "@/lib/status";
@@ -89,8 +89,11 @@ const sameDeps = (a: readonly unknown[], b: readonly unknown[]) => a.length === 
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []): { data: T | null; error: string | null; reload: () => void } {
   const [result, setResult] = useState<{ deps: readonly unknown[]; data: T | null; error: string | null }>({ deps, data: null, error: null });
   const [tick, setTick] = useState(0);
+  const inflight = useRef(false);
+  const queued = useRef(false);
   useEffect(() => {
     let live = true;
+    inflight.current = true;
     load().then(
       (value) => {
         if (live) setResult({ deps, data: value, error: null });
@@ -99,13 +102,30 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []): { data
         const error = e instanceof Error ? e.message : String(e);
         if (live) setResult((prev) => ({ deps, data: sameDeps(prev.deps, deps) ? prev.data : null, error }));
       },
-    );
+    ).finally(() => {
+      if (!live) return;
+      inflight.current = false;
+      if (queued.current) {
+        queued.current = false;
+        setTick((t) => t + 1);
+      }
+    });
     return () => {
       live = false;
+      inflight.current = false;
+      queued.current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tick, ...deps]);
-  const reload = useCallback(() => setTick((t) => t + 1), []);
+  // A poll that fires while the last request is still out waits for that answer, then loads again.
+  // Starting a second request would drop the slow one, and a request slower than the interval would never land.
+  const reload = useCallback(() => {
+    if (inflight.current) {
+      queued.current = true;
+      return;
+    }
+    setTick((t) => t + 1);
+  }, []);
   const current = sameDeps(result.deps, deps);
   return { data: current ? result.data : null, error: current ? result.error : null, reload };
 }

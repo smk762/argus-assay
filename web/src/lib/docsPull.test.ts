@@ -45,4 +45,9 @@ describe("docs-pull --check", () => {
     expect(status).toBe(1);
     expect(text).toContain("docs/api.md:");
   });
+
+  it("allows NAME@WEIGHT appended to docs/cli.md", () => {
+    const { status, text } = check("docs/cli.md", "NAME@WEIGHT");
+    expect(status, text).toBe(0);
+  });
 });

@@ -241,6 +241,121 @@ describe("record_demo.py", () => {
   });
 });
 
+describe("record_demo.py robustness", () => {
+  const script = fileURLToPath(new URL("../../../scripts/record_demo.py", import.meta.url));
+  const extract = (wanted: string) =>
+    [
+      "import ast, hashlib, json, os, sys",
+      "from datetime import UTC, datetime, timedelta",
+      "from pathlib import Path",
+      "tree = ast.parse(Path(sys.argv[1]).read_text())",
+      `wanted = {${wanted}}`,
+      "nodes = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef, ast.Assign, ast.AnnAssign)) and (getattr(n, 'name', None) in wanted or (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in wanted for t in n.targets)) or (isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name) and n.target.id in wanted))]",
+      "ns = {'Path': Path, 'json': json, 'hashlib': hashlib, 'os': os, 'sys': sys, 'datetime': datetime, 'UTC': UTC, 'timedelta': timedelta}",
+      "exec(compile(ast.Module(body=nodes, type_ignores=[]), sys.argv[1], 'exec'), ns)",
+    ].join("\n");
+
+  it("skips a malformed project file and still loads the rest", () => {
+    const dir = mkdtempSync(join(tmpdir(), "assay-record-badjson-"));
+    try {
+      mkdirSync(join(dir, "projects"), { recursive: true });
+      writeFileSync(join(dir, "provenance.json"), JSON.stringify({ kind: "recorded" }));
+      writeFileSync(join(dir, "projects", "bad.json"), "{");
+      const sha = "c".repeat(64);
+      writeFileSync(
+        join(dir, "projects", "good.json"),
+        JSON.stringify({ files: [{ doc: { guard: [{ policy: "default", sha256: sha, passed: true, detail: "" }] } }] }),
+      );
+      const runner = `${extract("'recorded_verdicts'")}\nprint(json.dumps(sorted(ns['recorded_verdicts'](Path(sys.argv[2])))))`;
+      const run = spawnSync("python3", ["-c", runner, script, dir], { encoding: "utf8" });
+      expect(run.status, run.stderr).toBe(0);
+      expect(JSON.parse(run.stdout)).toEqual([`default:${sha}`]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("falls back to recorded verdicts when the cache file cannot be read", () => {
+    const dir = mkdtempSync(join(tmpdir(), "assay-record-oserror-"));
+    try {
+      const cache = join(dir, "verdicts.json");
+      writeFileSync(cache, "{}\n");
+      const runner = [
+        extract("'CachedDarkroom'"),
+        "import os, stat",
+        "path = Path(sys.argv[2])",
+        "os.chmod(path, 0)",
+        "try:",
+        "    cd = ns['CachedDarkroom'](None, path, {'default:abc': [True, '']})",
+        "    print(json.dumps(cd.kept))",
+        "finally:",
+        "    os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)",
+      ].join("\n");
+      const run = spawnSync("python3", ["-c", runner, script, cache], { encoding: "utf8" });
+      expect(run.status, run.stderr).toBe(0);
+      expect(JSON.parse(run.stdout)).toEqual({ "default:abc": [true, ""] });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("raises AttributeError, not RecursionError, when CachedDarkroom has no inner", () => {
+    const runner = [
+      extract("'CachedDarkroom'"),
+      "cd = ns['CachedDarkroom'].__new__(ns['CachedDarkroom'])",
+      "try:",
+      "    cd.generate",
+      "    raise SystemExit('expected AttributeError')",
+      "except AttributeError:",
+      "    print('ok')",
+      "except RecursionError:",
+      "    raise SystemExit('recurred')",
+    ].join("\n");
+    const run = spawnSync("python3", ["-c", runner, script], { encoding: "utf8" });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout.trim()).toBe("ok");
+  });
+
+  it("lists a cached safety rejection for purge, and names each refused ref as it happens", () => {
+    expect(py).toMatch(/safety_rejected[\s\S]{0,200}refused\.append\(meta\["ref"\]\)/);
+    expect(py).toMatch(/darkroom refused \{r\.ref\}; purge it/);
+    expect(py).toMatch(/darkroom refused \{meta\['ref'\]\}; purge it/);
+  });
+
+  it("resolves --until across UTC midnight to an absolute deadline", () => {
+    const runner = [
+      extract("'resolve_until'"),
+      "now = datetime(2026, 12, 29, 23, 0, tzinfo=UTC)",
+      "deadline = ns['resolve_until']('02:00', now)",
+      "print(deadline.isoformat())",
+      "late = datetime(2026, 12, 30, 0, 5, tzinfo=UTC)",
+      "assert late < deadline",
+      "assert datetime(2026, 12, 30, 2, 0, tzinfo=UTC) >= deadline",
+    ].join("\n");
+    const run = spawnSync("python3", ["-c", runner, script], { encoding: "utf8" });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout.trim()).toBe("2026-12-30T02:00:00+00:00");
+  });
+
+  it("does not import sample-fixture bio verdicts from a recorded directory", () => {
+    const dir = mkdtempSync(join(tmpdir(), "assay-record-samples-"));
+    try {
+      mkdirSync(join(dir, "samples"), { recursive: true });
+      writeFileSync(join(dir, "provenance.json"), JSON.stringify({ kind: "recorded" }));
+      writeFileSync(
+        join(dir, "samples", "job.json"),
+        JSON.stringify({ items: [{ bio_attempts: [{ outcome: "ok", text: "stand-in bio" }] }] }),
+      );
+      const runner = `${extract("'recorded_verdicts'")}\nprint(json.dumps(ns['recorded_verdicts'](Path(sys.argv[2]))))`;
+      const run = spawnSync("python3", ["-c", runner, script, dir], { encoding: "utf8" });
+      expect(run.status, run.stderr).toBe(0);
+      expect(JSON.parse(run.stdout)).toEqual({});
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("the recording doc", () => {
   it("says the published Anvil key must hold no role on the demo contract", () => {
     expect(doc).toMatch(/must hold no role on the contract/);

@@ -39,7 +39,7 @@ import shutil
 import sys
 import tempfile
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -111,6 +111,7 @@ for n, (name, role, gender, age, build, colour, pose, background, klass, fate) i
     CARDS.append((name, CAST, {"role": ROLE[role], "gender": gender, "age": age, "build": build, "colour": colour, "pose": pose,
                                "background": background}, CAST_SEED.get(name, 8501 + n), {"class": klass, "stats": f"No. {n + 6}"}, fate))  # fmt: skip
 UNTIL = ""  # --until HH:MM (UTC): start no GPU work at or after it
+UNTIL_DEADLINE: datetime | None = None  # UNTIL resolved once at startup, so a cutoff past midnight still holds
 BIO_ROUNDS = 3  # rounds of the bio template's max_attempts per draft
 SEEDS: dict[str, int] = {}  # per-card seed overrides, from --seed NAME=SEED (a re-roll)
 TEASER_SEEDS: dict[str, int] = {}  # per-teaser figure seed overrides, from --teaser-seed NUMBER=SEED (a re-roll)
@@ -404,7 +405,8 @@ class CachedWriter:
 def recorded_verdicts(src_fixture: Path) -> dict[str, list]:
     """SingGuard verdicts from an earlier real recording (``provenance.json`` kind ``recorded``):
     project file ``guard`` blocks and ``ok`` bio attempts, keyed by ``<policy>:<sha256(text)>``.
-    Never reads a ``sample`` fixture, whose verdicts came from a stand-in."""
+    Never reads a ``sample`` fixture, whose verdicts came from a stand-in. A malformed project or
+    draft file is skipped so the rest of the recording still seeds the cache."""
     prov_path = src_fixture / "provenance.json"
     if not prov_path.is_file():
         return {}
@@ -415,21 +417,23 @@ def recorded_verdicts(src_fixture: Path) -> dict[str, list]:
         return {}
     out: dict[str, list] = {}
     for pf in sorted((src_fixture / "projects").glob("*.json")) if (src_fixture / "projects").is_dir() else ():
-        for f in json.loads(pf.read_text()).get("files", []):
-            for g in f.get("doc", {}).get("guard", []):
-                if not g.get("passed") and g.get("detail") == "unchecked":
-                    continue
-                out[f"{g['policy']}:{g['sha256']}"] = [bool(g["passed"]), str(g.get("detail", ""))]
+        try:
+            files = json.loads(pf.read_text()).get("files", [])
+            for f in files:
+                for g in (f.get("doc") or {}).get("guard", []):
+                    if not g.get("passed") and g.get("detail") == "unchecked":
+                        continue
+                    out[f"{g['policy']}:{g['sha256']}"] = [bool(g["passed"]), str(g.get("detail", ""))]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+            print(f"  {pf} skipped ({e})", file=sys.stderr)
     for df in sorted((src_fixture / "drafts").glob("*.json")) if (src_fixture / "drafts").is_dir() else ():
-        bio = (json.loads(df.read_text()).get("draft") or {}).get("bio") or {}
-        for att in bio.get("attempts", []):
-            if att.get("outcome") == "ok":
-                out[f"default:{hashlib.sha256(att['text'].encode()).hexdigest()}"] = [True, ""]
-    for sf in sorted((src_fixture / "samples").glob("*.json")) if (src_fixture / "samples").is_dir() else ():
-        for item in json.loads(sf.read_text()).get("items", []):
-            for att in item.get("bio_attempts", []):
+        try:
+            bio = (json.loads(df.read_text()).get("draft") or {}).get("bio") or {}
+            for att in bio.get("attempts", []):
                 if att.get("outcome") == "ok":
                     out[f"default:{hashlib.sha256(att['text'].encode()).hexdigest()}"] = [True, ""]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+            print(f"  {df} skipped ({e})", file=sys.stderr)
     return out
 
 
@@ -450,7 +454,7 @@ class CachedDarkroom:
                         for k, v in loaded.items()
                         if isinstance(v, list) and len(v) == 2 and (v[0] or v[1] != "unchecked")
                     }
-            except ValueError as e:
+            except (OSError, ValueError) as e:
                 print(f"  {path} is unreadable ({e}); keeping only recorded verdicts", file=sys.stderr)
         self.kept: dict[str, list] = {**seed, **on_disk}
         if path and self.kept != on_disk:
@@ -458,17 +462,21 @@ class CachedDarkroom:
 
     def _write(self) -> None:
         assert self.path is not None
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_name(f".{self.path.name}.tmp")
-        tmp.write_text(json.dumps(self.kept, indent=1, ensure_ascii=False))
-        os.replace(tmp, self.path)
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_name(f".{self.path.name}.tmp")
+            tmp.write_text(json.dumps(self.kept, indent=1, ensure_ascii=False))
+            os.replace(tmp, self.path)
+        except OSError as e:
+            # A failed write must not abort the recording: the in-memory cache still holds the verdicts.
+            print(f"  {self.path} could not be written ({e}); keeping verdicts in memory", file=sys.stderr)
 
     def check_text(self, text: str, policy: str | None = None) -> tuple[bool, str]:
         key = f"{policy or 'default'}:{hashlib.sha256(text.encode()).hexdigest()}"
         if key in self.kept:
             ok, detail = self.kept[key]
             return bool(ok), str(detail)
-        if self.inner is None:
+        if self.__dict__.get("inner") is None:
             return False, "unchecked"
         ok, detail = self.inner.check_text(text, policy=policy)
         if (ok or detail != "unchecked") and self.path:
@@ -477,9 +485,10 @@ class CachedDarkroom:
         return ok, detail
 
     def __getattr__(self, attr):
-        if self.inner is None:
+        inner = self.__dict__.get("inner")
+        if inner is None:
             raise AttributeError(attr)
-        return getattr(self.inner, attr)
+        return getattr(inner, attr)
 
 
 class StandInWriter:
@@ -532,6 +541,17 @@ GATE: dict[str, DarkroomClient | None] = {"darkroom": None}  # a real run's dark
 OOM = ("out of memory", "would exceed allowed memory")
 
 
+def resolve_until(until: str, now: datetime) -> datetime | None:
+    """``--until HH:MM`` as an absolute UTC deadline. If that clock time has already passed, it is tomorrow."""
+    if not until:
+        return None
+    hour, minute = (int(part) for part in until.split(":"))
+    deadline = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if deadline <= now:
+        deadline += timedelta(days=1)
+    return deadline
+
+
 def gpu_window(real: bool) -> None:
     """Start no GPU work from :50 to :05 (a scheduled job has the GPU then, and needs a few minutes to
     release it), nor while darkroom is busy with someone else's job."""
@@ -540,7 +560,7 @@ def gpu_window(real: bool) -> None:
         return
     while True:
         now = datetime.now(UTC)
-        if UNTIL and f"{now:%H:%M}" >= UNTIL:
+        if UNTIL_DEADLINE and now >= UNTIL_DEADLINE:
             sys.exit(f"{now:%H:%M} UTC: past --until {UNTIL}; stopping before more GPU work (rerun with the same --cache to resume)")
         if now.minute >= 50 or now.minute < 5:
             wait = ((65 - now.minute) % 60) * 60 - now.second
@@ -994,6 +1014,9 @@ def main(a: argparse.Namespace) -> None:
                     meta = json.loads(hit.read_text())
                     print(f"  render from the cache ({meta['ref']}, {meta.get('outcome', 'ok')})", file=sys.stderr)
                     if meta.get("outcome") == "safety_rejected":
+                        if meta.get("ref"):
+                            refused.append(meta["ref"])
+                            print(f"darkroom refused {meta['ref']}; purge it", file=sys.stderr)
                         return GenResult.safety_rejected(meta["detail"], ref=meta["ref"])
                     return GenResult.ok(hit.with_suffix(".png").read_bytes(), ref=meta["ref"], workflow=meta["workflow"])
                 if a.no_render:  # bios only: a render not in the cache stops the run (after the bios that need none)
@@ -1005,6 +1028,7 @@ def main(a: argparse.Namespace) -> None:
                     r = darkroom.generate(req) if init is None else darkroom.generate(req, init=init)
                     if r.outcome == "safety_rejected" and r.ref:
                         refused.append(r.ref)
+                        print(f"darkroom refused {r.ref}; purge it", file=sys.stderr)
                         if hit:
                             hit.parent.mkdir(parents=True, exist_ok=True)
                             hit.write_text(json.dumps({"ref": r.ref, "outcome": r.outcome, "detail": r.detail}))
@@ -1293,6 +1317,7 @@ if __name__ == "__main__":
     ap.add_argument("--rewrite-bio", action="append", default=[], metavar="NAME", help="with --cache: write this card's bio afresh")
     args = ap.parse_args()
     UNTIL = args.until or ""
+    UNTIL_DEADLINE = resolve_until(UNTIL, datetime.now(UTC))
     for kv in args.seed:
         card, _, value = kv.rpartition("=")
         SEEDS[card] = int(value)

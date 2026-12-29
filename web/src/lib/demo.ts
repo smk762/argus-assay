@@ -24,11 +24,3 @@ export const OFF = {
   create: "Making a draft renders on a GPU (or picks from a server's library): it needs a running argus-mint.",
   sample: "Samples render on a GPU: they need a running argus-mint.",
 } as const;
-
-/** Thrown by the in-browser argus-mint for anything that needs the real server. */
-export class NotInDemo extends Error {
-  constructor(what: string) {
-    super(`${what} is not in this demo: it needs a running argus-mint.`);
-    this.name = "NotInDemo";
-  }
-}

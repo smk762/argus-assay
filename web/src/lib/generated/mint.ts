@@ -1,4 +1,4 @@
-// Generated from smk762/argus-mint@0845c2cd29029a675a222b7073637c17a23dad45 schema/mint-wire.schema.json.
+// Generated from smk762/argus-mint@a24d18162528b7ee58a63f68738b6a039b8457d1 schema/mint-wire.schema.json.
 // Do not edit: change schema/pins.json and run `npm run wire:pull`.
 
 /**
@@ -16,6 +16,22 @@ export type ArtSource1 =
       n: number;
       sample: string;
     };
+/**
+ * argus-proof's score of a teaser's figure against its identity's held-out references (#51).
+ *
+ * ``outcome``: ``passed`` (``score`` >= ``min_score``), ``below`` (under it), ``uncalibrated``
+ * (scored, but the identity has no ``min_score`` yet), ``skipped`` (nothing to score: a
+ * viewpoint identity, or an embodied one with no ``proof_export`` yet), ``unavailable`` (proof
+ * is unreachable, answered 503, or isn't configured) or ``error`` (proof refused the request,
+ * or its answer can't be read). ``reason`` says it in words. Only ``passed`` (or a viewpoint's
+ * ``skipped``) lets auto-moderation stand in for the moderator; ``below``, ``unavailable``,
+ * ``error`` and an embodied ``skipped`` hold the draft.
+ *
+ * ``art_sha256`` is the unframed art that was scored, ``crop`` the scene's ``character_area``
+ * in its pixels; ``scorer``, ``scorer_version`` and ``model_file`` are proof's provenance for
+ * ``metric``'s scorer, and ``proof_version`` its wire version.
+ */
+export type IdentityCheck = IdentityCheck1;
 /**
  * Everything needed to publish a card, except the pins and the signature.
  *
@@ -149,22 +165,7 @@ export interface AutoCheck {
   image_sha256: string;
   passed: boolean;
 }
-/**
- * argus-proof's score of a teaser's figure against its identity's held-out references (#51).
- *
- * ``outcome``: ``passed`` (``score`` >= ``min_score``), ``below`` (under it), ``uncalibrated``
- * (scored, but the identity has no ``min_score`` yet), ``skipped`` (nothing to score: a
- * viewpoint identity, or an embodied one with no ``proof_export`` yet), ``unavailable`` (proof
- * is unreachable, answered 503, or isn't configured) or ``error`` (proof refused the request,
- * or its answer can't be read). ``reason`` says it in words. Only ``passed`` (or a viewpoint's
- * ``skipped``) lets auto-moderation stand in for the moderator; ``below``, ``unavailable``,
- * ``error`` and an embodied ``skipped`` hold the draft.
- *
- * ``art_sha256`` is the unframed art that was scored, ``crop`` the scene's ``character_area``
- * in its pixels; ``scorer``, ``scorer_version`` and ``model_file`` are proof's provenance for
- * ``metric``'s scorer, and ``proof_version`` its wire version.
- */
-export interface IdentityCheck {
+export interface IdentityCheck1 {
   art_sha256: string;
   at: string;
   crop?: ScoreBox | null;

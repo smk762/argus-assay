@@ -6,14 +6,14 @@
       "id": "example-teasers",
       "version": 1,
       "status": "approved",
-      "hash": "0xe640b1875d31b45aa5fcf3c4759495d6f80202daec24490b57aa67774bfe7601",
+      "hash": "0xa3b4bdea8c7065bcc6266d03ed9057dcb70d516738ae21543e2e74c783d45908",
       "file": "project.yaml",
       "doc": {
         "id": "example-teasers",
         "version": 1,
         "status": "approved",
         "approved_by": "maintainer",
-        "approved_at": "2026-12-25",
+        "approved_at": "2026-12-29",
         "guard": [
           {
             "field": "title",
@@ -21,7 +21,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-12-25T06:19:08.940989Z"
+            "checked_at": "2026-12-29T02:12:06.567768Z"
           }
         ],
         "title": "Lantern Coast",
@@ -47,14 +47,14 @@
       "id": "keeper",
       "version": 1,
       "status": "approved",
-      "hash": "0xe5ef760d347f797d1e46a750f2d3b8089332e2de1c4f43131c84ce8a4b72615b",
+      "hash": "0x61d6d3b6acb31aa3f94393d94d82a67a38f62778142c1d13335cbb71b4f33474",
       "file": "identities/keeper-v1.yaml",
       "doc": {
         "id": "keeper",
         "version": 1,
         "status": "approved",
         "approved_by": "maintainer",
-        "approved_at": "2026-12-25",
+        "approved_at": "2026-12-29",
         "guard": [
           {
             "field": "prompt",
@@ -62,7 +62,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-12-25T06:19:08.971039Z"
+            "checked_at": "2026-12-29T02:12:06.646970Z"
           }
         ],
         "project": "example-teasers",
@@ -105,14 +105,14 @@
       "id": "lamp",
       "version": 1,
       "status": "approved",
-      "hash": "0x4523cd7a7dff2c144fab04de313aca8c6a4094da3599699404245d0c25bc1e5e",
+      "hash": "0xf41cf297f30362958e600e38ca4a8f49a83ece965634814f36fd40631056f9b4",
       "file": "identities/lamp-v1.yaml",
       "doc": {
         "id": "lamp",
         "version": 1,
         "status": "approved",
         "approved_by": "maintainer",
-        "approved_at": "2026-12-25",
+        "approved_at": "2026-12-29",
         "project": "example-teasers",
         "voice": "lamp",
         "presence": "viewpoint",
@@ -136,14 +136,14 @@
       "id": "lamp-room",
       "version": 1,
       "status": "approved",
-      "hash": "0xbef68e95afce090799b8462e9d49e3140d93e99a0d7c62af6be3777ef6a5a107",
+      "hash": "0x5243059741c7cfe9790abb1986bd13cb9d7b2dd05726cc3fc8ddb25854977430",
       "file": "scenes/lamp-room-v1.yaml",
       "doc": {
         "id": "lamp-room",
         "version": 1,
         "status": "approved",
         "approved_by": "maintainer",
-        "approved_at": "2026-12-25",
+        "approved_at": "2026-12-29",
         "guard": [
           {
             "field": "prompt",
@@ -151,7 +151,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-12-25T06:19:09.041140Z"
+            "checked_at": "2026-12-29T02:12:06.823697Z"
           }
         ],
         "project": "example-teasers",
@@ -183,14 +183,14 @@
       "id": "shoreline",
       "version": 1,
       "status": "approved",
-      "hash": "0x1259b9a3d462b75a713a4deade337196a65988a1ff17370b507a52c85f8d3a82",
+      "hash": "0xb63632915b80e1aed4823b81f3a4e108ef7b28bafbf2f14e5d268ff7815a4bba",
       "file": "scenes/shoreline-v1.yaml",
       "doc": {
         "id": "shoreline",
         "version": 1,
         "status": "approved",
         "approved_by": "maintainer",
-        "approved_at": "2026-12-25",
+        "approved_at": "2026-12-29",
         "guard": [
           {
             "field": "prompt",
@@ -198,7 +198,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-12-25T06:19:09.093099Z"
+            "checked_at": "2026-12-29T02:12:06.919237Z"
           }
         ],
         "project": "example-teasers",
@@ -225,14 +225,14 @@
       "id": "every-boat",
       "version": 1,
       "status": "approved",
-      "hash": "0x070f043c0c72954a34f9f1978b9356470ff2d21291a160bacc6379be3bf38a2c",
+      "hash": "0x7dc1b7dcf9c30960d2451e5e037dcb7a25cf9fb4bdfcb336732f731750117e6f",
       "file": "lines/every-boat-v1.yaml",
       "doc": {
         "id": "every-boat",
         "version": 1,
         "status": "approved",
         "approved_by": "maintainer",
-        "approved_at": "2026-12-25",
+        "approved_at": "2026-12-29",
         "guard": [
           {
             "field": "text",
@@ -240,7 +240,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-12-25T06:19:09.138969Z"
+            "checked_at": "2026-12-29T02:12:07.019728Z"
           }
         ],
         "project": "example-teasers",
@@ -255,14 +255,14 @@
       "id": "keep-it-lit",
       "version": 1,
       "status": "approved",
-      "hash": "0x2a30de69629cf565e32f7a45ad7d2c198c3b99981770ea35d3de02f71dba5b29",
+      "hash": "0x312328c0b3497053925c264552d609b177eff2e7d806ce5254b13b1c0efc01b9",
       "file": "lines/keep-it-lit-v1.yaml",
       "doc": {
         "id": "keep-it-lit",
         "version": 1,
         "status": "approved",
         "approved_by": "maintainer",
-        "approved_at": "2026-12-25",
+        "approved_at": "2026-12-29",
         "guard": [
           {
             "field": "text",
@@ -270,7 +270,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-12-25T06:19:09.203570Z"
+            "checked_at": "2026-12-29T02:12:07.123611Z"
           },
           {
             "field": "published",
@@ -278,7 +278,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-12-25T06:19:09.203570Z"
+            "checked_at": "2026-12-29T02:12:07.123611Z"
           }
         ],
         "project": "example-teasers",
@@ -308,7 +308,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-12-25T06:19:09.253132Z"
+            "checked_at": "2026-12-29T02:12:07.232894Z"
           }
         ],
         "project": "example-teasers",
@@ -1011,7 +1011,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-12-25T06:19:09.305164Z"
+            "checked_at": "2026-12-29T02:12:07.343048Z"
           },
           {
             "field": "T2.alt",
@@ -1019,7 +1019,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-12-25T06:19:09.305164Z"
+            "checked_at": "2026-12-29T02:12:07.343048Z"
           }
         ],
         "project": "example-teasers",
@@ -1072,14 +1072,14 @@
       "id": "example-teasers",
       "version": 2,
       "status": "approved",
-      "hash": "0xe88be5cb5911e537f310ac9967e1c315fb83f4a9279e4e1667fabb48f1f0d142",
+      "hash": "0xca2abb3cc8e29b42fd4c4ae6838aa4b6bc2b65260d31c44aabb3b4ba3f261666",
       "file": "teasers/example-teasers-v2.json",
       "doc": {
         "id": "example-teasers",
         "version": 2,
         "status": "approved",
         "approved_by": "maintainer",
-        "approved_at": "2026-12-25",
+        "approved_at": "2026-12-29",
         "guard": [
           {
             "field": "T1.alt",
@@ -1087,7 +1087,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-12-25T06:19:13.779901Z"
+            "checked_at": "2026-12-29T02:12:11.822589Z"
           },
           {
             "field": "T2.alt",
@@ -1095,7 +1095,7 @@
             "policy": "default",
             "passed": true,
             "detail": "",
-            "checked_at": "2026-12-25T06:19:13.779901Z"
+            "checked_at": "2026-12-29T02:12:11.822589Z"
           }
         ],
         "project": "example-teasers",

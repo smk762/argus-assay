@@ -34,7 +34,6 @@ export const OWN_ID: readonly ProjectKind[] = ["project", "teasers"];
 
 /** An id argus-mint accepts for a project or a file in it. */
 export const ID_PATTERN = "[a-z0-9][a-z0-9\\-]{0,63}";
-export const isId = (s: string): boolean => new RegExp(`^${ID_PATTERN}$`).test(s);
 
 export const PRESENCE = ["embodied", "viewpoint"] as const;
 export type Presence = (typeof PRESENCE)[number];

@@ -411,9 +411,10 @@ def recorded_verdicts(src_fixture: Path) -> dict[str, list]:
     if not prov_path.is_file():
         return {}
     try:
-        if json.loads(prov_path.read_text()).get("kind") != "recorded":
-            return {}
-    except ValueError:
+        prov = json.loads(prov_path.read_text())
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(prov, dict) or prov.get("kind") != "recorded":
         return {}
     out: dict[str, list] = {}
     for pf in sorted((src_fixture / "projects").glob("*.json")) if (src_fixture / "projects").is_dir() else ():

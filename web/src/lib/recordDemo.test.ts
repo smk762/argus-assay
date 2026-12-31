@@ -275,6 +275,42 @@ describe("record_demo.py robustness", () => {
     }
   });
 
+  // pack-argus-assay-3278f0e292: non-object or unreadable provenance.json is treated as not recorded, not a crash.
+  it("treats non-object or unreadable provenance.json as not recorded", () => {
+    const dir = mkdtempSync(join(tmpdir(), "assay-record-prov-"));
+    try {
+      mkdirSync(join(dir, "projects"), { recursive: true });
+      const sha = "d".repeat(64);
+      writeFileSync(
+        join(dir, "projects", "good.json"),
+        JSON.stringify({ files: [{ doc: { guard: [{ policy: "default", sha256: sha, passed: true, detail: "" }] } }] }),
+      );
+      const runner = `${extract("'recorded_verdicts'")}\nprint(json.dumps(ns['recorded_verdicts'](Path(sys.argv[2]))))`;
+      for (const raw of ["[]", '"recorded"', "null"]) {
+        writeFileSync(join(dir, "provenance.json"), raw);
+        const run = spawnSync("python3", ["-c", runner, script, dir], { encoding: "utf8" });
+        expect(run.status, `${raw}: ${run.stderr}`).toBe(0);
+        expect(JSON.parse(run.stdout), raw).toEqual({});
+      }
+      writeFileSync(join(dir, "provenance.json"), JSON.stringify({ kind: "recorded" }));
+      const unreadableRunner = [
+        extract("'recorded_verdicts'"),
+        "import stat",
+        "prov = Path(sys.argv[2]) / 'provenance.json'",
+        "os.chmod(prov, 0)",
+        "try:",
+        "    print(json.dumps(ns['recorded_verdicts'](Path(sys.argv[2]))))",
+        "finally:",
+        "    os.chmod(prov, stat.S_IRUSR | stat.S_IWUSR)",
+      ].join("\n");
+      const unreadableRun = spawnSync("python3", ["-c", unreadableRunner, script, dir], { encoding: "utf8" });
+      expect(unreadableRun.status, unreadableRun.stderr).toBe(0);
+      expect(JSON.parse(unreadableRun.stdout)).toEqual({});
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("falls back to recorded verdicts when the cache file cannot be read", () => {
     const dir = mkdtempSync(join(tmpdir(), "assay-record-oserror-"));
     try {

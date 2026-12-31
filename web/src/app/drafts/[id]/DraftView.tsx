@@ -317,7 +317,7 @@ function Draft({ id }: { id: string }) {
           d={d}
           frame={frameInfo}
           onDone={(next) => {
-            setUpdated(next);
+            applyUpdate(next);
             setShowArt(false);
           }}
           onClose={() => setEditing(false)}
@@ -344,7 +344,7 @@ function Draft({ id }: { id: string }) {
           {d.awaiting.length && d.status === "pending" ? <Notice tone="warning">{awaitingText(d.awaiting)}.</Notice> : null}
           <AutoCheckPanel d={d} onDone={applyUpdate} />
           {conflict ? <Notice tone="error">{conflict}</Notice> : null}
-          <ModeratorPanel d={d} onDone={applyUpdate} onConflict={reloadAfterConflict} />
+          {moderatorCanReview(d.status, d.awaiting) ? <ModeratorPanel d={d} onDone={applyUpdate} onConflict={reloadAfterConflict} /> : null}
           <OwnerPanel d={d} onDone={applyUpdate} />
           <PublishPanel d={d} onDone={applyUpdate} />
           {teaser ? <Posts posts={d.posts ?? []} /> : null}

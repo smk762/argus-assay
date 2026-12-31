@@ -43,17 +43,23 @@ const STATIC_ONLY = {
 let mock: ChildProcess;
 let base = "";
 
-beforeAll(async () => {
+async function startMock(): Promise<{ proc: ChildProcess; base: string }> {
   const port = 20000 + Math.floor(Math.random() * 20000);
-  mock = spawn(process.execPath, [MOCK], {
+  const proc = spawn(process.execPath, [MOCK], {
     env: { ...process.env, MOCK_PORT: String(port), MOCK_STEP_MS: "0", MOCK_FIXTURE: FIXTURE },
     stdio: ["ignore", "pipe", "inherit"],
   });
   await new Promise<void>((resolve, reject) => {
-    mock.stdout!.on("data", (b: Buffer) => b.toString().includes("mock argus-mint on") && resolve());
-    mock.on("exit", (code) => reject(new Error(`the mock exited (${code})`)));
+    proc.stdout!.on("data", (b: Buffer) => b.toString().includes("mock argus-mint on") && resolve());
+    proc.on("exit", (code) => reject(new Error(`the mock exited (${code})`)));
   });
-  base = `http://127.0.0.1:${port}`;
+  return { proc, base: `http://127.0.0.1:${port}` };
+}
+
+beforeAll(async () => {
+  const startedMock = await startMock();
+  mock = startedMock.proc;
+  base = startedMock.base;
 }, 20_000);
 
 afterAll(() => {
@@ -62,14 +68,16 @@ afterAll(() => {
 
 const demo = () => new DemoMint(parseTape(buildTape(FIXTURE)));
 
-async function fromMock(method: "GET" | "POST", path: string, body?: unknown) {
-  const r = await fetch(`${base}${path}`, {
+async function fromServer(serverBase: string, method: "GET" | "POST", path: string, body?: unknown) {
+  const r = await fetch(`${serverBase}${path}`, {
     method,
     headers: { "Content-Type": "application/json", Authorization: "Bearer test", Origin: "http://localhost:3108" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   return { status: r.status, body: r.headers.get("content-type")?.includes("json") ? await r.json() : null };
 }
+
+const fromMock = (method: "GET" | "POST", path: string, body?: unknown) => fromServer(base, method, path, body);
 
 const fromDemo = (m: DemoMint, method: "GET" | "POST", path: string, body?: Record<string, unknown>) =>
   method === "GET" ? m.get(path) : m.post(path, structuredClone(body ?? {}));
@@ -80,12 +88,14 @@ const stamped = (body: unknown): unknown =>
   JSON.parse(JSON.stringify(body), (_k, v) => (typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v) && Date.parse(v) >= started - 1000 ? "<now>" : v));
 
 /** Same status; same body where both answered with one. A 4xx/5xx compares by status only (the wording may differ). */
-async function same(m: DemoMint, method: "GET" | "POST", path: string, body?: Record<string, unknown>) {
-  const [a, b] = [await fromMock(method, path, body), fromDemo(m, method, path, body)];
+async function sameOn(serverBase: string, m: DemoMint, method: "GET" | "POST", path: string, body?: Record<string, unknown>) {
+  const [a, b] = [await fromServer(serverBase, method, path, body), fromDemo(m, method, path, body)];
   expect(b.status, `${method} ${path}: status`).toBe(a.status);
   if (a.status < 300) expect(stamped(b.body), `${method} ${path}: body`).toEqual(stamped(a.body));
   return a.body as unknown;
 }
+
+const same = (m: DemoMint, method: "GET" | "POST", path: string, body?: Record<string, unknown>) => sameOn(base, m, method, path, body);
 
 /** Like `same`, and both must refuse it: a 4xx, not merely the same answer (two wrong 200s would agree). */
 async function refused(m: DemoMint, path: string, body: Record<string, unknown>) {
@@ -372,11 +382,17 @@ describe("a teaser's layers: the mock takes argus-mint's writes in memory, the h
     expect(detail.posts?.filter((p) => p.where === "parity")).toHaveLength(1);
 
     // Wire 1.23: retiring the frame an approved teaser was made with drops it from GET /posts/ready in both stand-ins.
-    const m = demo();
-    expect((m.get("/posts/ready").body as ReadyTeasers).items.some((i) => i.id === approved.id)).toBe(true);
-    const frame = detail.draft.frame!;
-    await same(m, "POST", `/frames/${frame.id}/${frame.version}/review`, { decision: "retire", by: "parity" });
-    const afterRetire = (await same(m, "GET", "/posts/ready")) as ReadyTeasers;
-    expect(afterRetire.items.some((i) => i.id === approved.id)).toBe(false);
+    // Use a fresh mock alongside the fresh DemoMint so earlier tests' mutations (frame retires, posts) don't skew parity.
+    const fresh = await startMock();
+    try {
+      const m = demo();
+      expect((m.get("/posts/ready").body as ReadyTeasers).items.some((i) => i.id === approved.id)).toBe(true);
+      const frame = detail.draft.frame!;
+      await sameOn(fresh.base, m, "POST", `/frames/${frame.id}/${frame.version}/review`, { decision: "retire", by: "parity" });
+      const afterRetire = (await sameOn(fresh.base, m, "GET", "/posts/ready")) as ReadyTeasers;
+      expect(afterRetire.items.some((i) => i.id === approved.id)).toBe(false);
+    } finally {
+      fresh.proc.kill();
+    }
   });
 });

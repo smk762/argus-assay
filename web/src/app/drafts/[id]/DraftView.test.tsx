@@ -29,6 +29,8 @@ const mockApi = vi.hoisted(() => ({
   moderatorReview: vi.fn<(id: string, approve: boolean, by: string, note: string, imageSha256?: string) => Promise<DraftDetail>>(),
   ownerChallenge: vi.fn<(id: string, approve: boolean) => Promise<{ message: string; nonce: string; expires_at: string }>>(),
   ownerReview: vi.fn<(id: string, approve: boolean, message: string, signature: string, note: string) => Promise<DraftDetail>>(),
+  ownerEditChallenge: vi.fn<(id: string, edit: Record<string, unknown>) => Promise<{ message: string; nonce: string; expires_at: string }>>(),
+  ownerEdit: vi.fn<(id: string, edit: Record<string, unknown>, message: string, signature: string) => Promise<DraftDetail>>(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -51,6 +53,8 @@ vi.mock("@/lib/api", async (original) => ({
   moderatorReview: (...args: [string, boolean, string, string, string?]) => mockApi.moderatorReview(...args),
   ownerChallenge: (...args: [string, boolean]) => (mockApi.ownerChallenge.getMockImplementation() ? mockApi.ownerChallenge(...args) : Promise.reject(new Error("ownerChallenge not mocked"))),
   ownerReview: (...args: [string, boolean, string, string, string]) => mockApi.ownerReview(...args),
+  ownerEditChallenge: (...args: [string, Record<string, unknown>]) => mockApi.ownerEditChallenge(...args),
+  ownerEdit: (...args: [string, Record<string, unknown>, string, string]) => mockApi.ownerEdit(...args),
   // argus-mint's answer to a publish: the same draft, published. The record is a published fixture draft's.
   publishDraft: async (id: string) => ({ ...read(`drafts/${id}.json`), status: "published", published: read(`drafts/${idOf("Brass Butler")}.json`).published }),
 }));
@@ -60,6 +64,8 @@ afterEach(() => {
   mockApi.moderatorReview.mockReset();
   mockApi.ownerChallenge.mockReset();
   mockApi.ownerReview.mockReset();
+  mockApi.ownerEditChallenge.mockReset();
+  mockApi.ownerEdit.mockReset();
   mint.health = { capabilities: {} };
   mint.hasToken = false;
 });
@@ -166,6 +172,63 @@ describe("moderator review on a redrawn card (409)", () => {
     await settle();
     expect(mockApi.moderatorReview).toHaveBeenCalledTimes(2);
     expect(mockApi.moderatorReview).toHaveBeenLastCalledWith(pendingId, true, "mod-1", "", redrawnSha);
+    act(() => root.unmount());
+  });
+
+  // pack-argus-assay-92ee521da7: editing the card after a moderator 409 clears the stale conflict notice.
+  it("clears the stale moderator conflict notice after a card edit", async () => {
+    const { default: DraftView } = await import("./DraftView");
+    const pendingId = idOf("Steel Tinker");
+    const initial = read(`drafts/${pendingId}.json`) as DraftDetail;
+    const afterConflict: DraftDetail = { ...initial, awaiting: ["owner"] };
+    const edited: DraftDetail = {
+      ...initial,
+      awaiting: ["moderator", "owner"],
+      draft: { ...initial.draft, name: "Steel Tinker II", image_sha256: "b".repeat(64) },
+    };
+    let loads = 0;
+    mockApi.getDraft.mockImplementation(async () => (++loads === 1 ? initial : afterConflict));
+    const conflictMsg = "the card was redrawn since that image was shown: look at the new one and decide again";
+    mockApi.moderatorReview.mockRejectedValueOnce(new ApiError(conflictMsg, 409));
+    mockApi.ownerEditChallenge.mockResolvedValue({ message: "edit-challenge", nonce: "n", expires_at: "2026-12-31T00:00:00Z" });
+    mockApi.ownerEdit.mockResolvedValue(edited);
+
+    mint.health = { capabilities: { moderate: true, edit_text: true }, mock: true } as typeof mint.health;
+    mint.hasToken = true;
+    nav.id = pendingId;
+
+    const el = document.createElement("div");
+    const root = createRoot(el);
+    await act(async () => root.render(<DraftView />));
+    await settle();
+
+    const setNativeValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    const byInput = el.querySelector<HTMLInputElement>('input[placeholder="Your name or id"]')!;
+    await act(async () => {
+      setNativeValue.call(byInput, "mod-1");
+      byInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const button = (label: string) => [...el.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
+    await act(async () => button("Approve image")!.click());
+    await settle();
+
+    expect(el.textContent).toContain(conflictMsg);
+    expect(button("Approve image")).toBeUndefined();
+
+    await act(async () => button("Customise card")!.click());
+    await settle();
+    const nameInput = [...el.querySelectorAll<HTMLInputElement>("input")].find((i) => i.value === initial.draft.name)!;
+    expect(nameInput, "card name input").toBeDefined();
+    await act(async () => {
+      setNativeValue.call(nameInput, "Steel Tinker II");
+      nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => button("Bake as demo owner")!.click());
+    await settle();
+
+    expect(mockApi.ownerEdit).toHaveBeenCalledTimes(1);
+    expect(button("Approve image"), "moderator panel reappears for the edited image").toBeDefined();
+    expect(el.textContent).not.toContain(conflictMsg);
     act(() => root.unmount());
   });
 });
